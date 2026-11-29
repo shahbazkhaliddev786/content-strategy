@@ -11,18 +11,18 @@
     {
       "type": "cover",
       "title": "What is an / [embedding]?",
-      "hook": "\"How do I get my money back?\" shares no word with the refund doc. BM25 scored it 0; an embedding, which turns text into a point, ranked it 1st of 5.",
+      "hook": "\"How do I get my money back?\" shares no word with the refund doc. BM25 scored it 0; an embedding, which turns text into a point, ranked the refund doc 1st of 5.",
       "inside": [
         "Text becomes 300 numbers",
         "Sparse keyword vectors next to dense ones",
         "Four questions with no content word in common",
-        "Why near only counts inside one model"
+        "Why near depends on the model"
       ]
     },
     {
       "type": "body",
       "title": "Text becomes / [numbers]",
-      "text": "An embedding model turns text into a fixed-length list of floats. Here, spaCy's `en_core_web_md`: 300 numbers.",
+      "text": "A model turns text into a fixed-length list of floats. spaCy's `en_core_web_md` gives 300 numbers.",
       "visuals": [
         {
           "kind": "code",
@@ -32,7 +32,7 @@
       ],
       "bullets": [
         "OpenAI's embeddings guide: \"An embedding is a vector (list) of floating point numbers.\"",
-        "One number alone means little. Meaning sits in where the whole point lands."
+        "A single number has no fixed meaning; similarity comes from comparing whole vectors."
       ]
     },
     {
@@ -100,7 +100,7 @@
           ]
         }
       ],
-      "after": "The keyword vector is all zeros, so its score against every doc is 0."
+      "after": "The keyword vector is all zeros, so BM25, a keyword ranker, scores it 0 against every doc."
     },
     {
       "type": "body",
@@ -125,7 +125,8 @@
           "compact": true
         }
       ],
-      "after": "All 5 docs score 0.0: the question shares no word with any of them."
+      "after": "All 5 docs score 0.0: the question shares no word with any of them.",
+      "instagram": false
     },
     {
       "type": "body",
@@ -186,7 +187,7 @@
           ]
         }
       ],
-      "after": "Step 3 has to use the model from step 1."
+      "after": "Step 3 uses the model from step 1, or the query encoder trained with it."
     },
     {
       "type": "body",
@@ -227,11 +228,10 @@
           ]
         }
       ],
-      "after": "BM25 finds Export for the spreadsheet question through \"as\" and \"a\", and only Export for the colleague question, through \"a\". Read cosine scores as a ranking within one model."
+      "after": "BM25 can match only \"as\" and \"a\". That puts Export 1st for the spreadsheet question, right by luck, and 1st for the colleague question, which is wrong."
     },
     {
       "type": "body",
-      "instagram": false,
       "title": "Close can / be [wrong]",
       "text": "Averaging drops word order, and this setup also skips stop words. Two pairs with opposite meanings:",
       "visuals": [
@@ -261,7 +261,7 @@
     {
       "type": "body",
       "title": "Don't mix / [models]",
-      "text": "Distances only mean something between vectors from the same model. A small test: questions from `en_core_web_md`, docs from `en_core_web_lg`.",
+      "text": "Compare vectors only within one embedding space: one model, or a query/doc encoder pair trained together. A small test: questions from `en_core_web_md`, docs from `en_core_web_lg`.",
       "visuals": [
         {
           "kind": "variants",
@@ -284,7 +284,7 @@
           ]
         }
       ],
-      "after": "md is a pruned copy of lg's vectors (\"refund\" is identical in both), and mixing them still moved an answer. Re-embed everything when you change models."
+      "after": "md is a pruned copy of lg's vectors (\"refund\" is identical in both), yet mixing them moved an answer. Re-embed everything after a model change."
     },
     {
       "type": "body",
@@ -307,24 +307,24 @@
               "title": "Add keywords when",
               "items": [
                 "Queries carry IDs, codes or exact names",
-                "A negation like \"cannot\" has to count (test yours first)",
+                "Queries hinge on rare terms, like error text",
                 "You need to explain why a doc matched"
               ]
             }
           ]
         }
       ],
-      "after": "For word order, a reranker that reads query and doc together can help."
+      "after": "For negation and word order, a reranker that reads query and doc together can help. BM25 doesn't read \"cannot\" as negation either."
     },
     {
       "type": "cheatsheet",
       "title": "[Cheat] sheet",
       "rows": [
-        "Embedding: text becomes a fixed-length list of floats",
-        "Similar meaning lands close in the embedding space",
-        "Dense vectors can match words a query didn't use",
-        "Compare scores within one model as a ranking",
-        "Embed queries and docs with the same model",
+        "Embedding: text as a fixed list of floats",
+        "Similar meanings usually land close",
+        "Dense vectors can match paraphrases",
+        "Read scores as a ranking within one model",
+        "Embed queries and docs with one model",
         "Test negation and word order on your model"
       ]
     },

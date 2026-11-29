@@ -1,4 +1,4 @@
-Status: draft (not posted 28 Nov: both rubric reviews returned revise; second review's fixes applied, needs a fresh review)
+Status: draft (not posted 28 Nov after two revise verdicts; 29 Nov review passed after revision, posted 29 Nov)
 
 ## LinkedIn
 
@@ -11,7 +11,7 @@ Embedded with spaCy's en_core_web_md word vectors (300 numbers per text), the sa
 
 OpenAI's embeddings guide: "An embedding is a vector (list) of floating point numbers." all-MiniLM-L6-v2 gives 384; text-embedding-3-small, 1,536 by default.
 
-Test two things before you trust the nearest hit. Averaged word vectors with stop words dropped scored "can be refunded" against "cannot be refunded" at 1.000. And distances only mean something inside one model's space: mixing two spaCy models moved a question's top answer from Seats to Invoices.
+Test two things before you trust the nearest hit. Averaged word vectors with stop words dropped scored "can be refunded" against "cannot be refunded" at 1.000. And distances are comparable only within one embedding space: mixing two spaCy models moved a question's top answer from Seats to Invoices.
 
 Where has keyword search missed a question in your system that an embedding would have caught?
 
@@ -30,7 +30,7 @@ Embedded with spaCy's en_core_web_md word vectors (300 numbers per text), the sa
 
 OpenAI's embeddings guide: "An embedding is a vector (list) of floating point numbers." all-MiniLM-L6-v2 gives 384; text-embedding-3-small, 1,536 by default.
 
-Test two things before you trust the nearest hit. Averaged word vectors with stop words dropped scored "can be refunded" against "cannot be refunded" at 1.000. And distances only mean something inside one model's space: mixing two spaCy models moved a question's top answer from Seats to Invoices.
+Test two things before you trust the nearest hit. Averaged word vectors with stop words dropped scored "can be refunded" against "cannot be refunded" at 1.000. And distances are comparable only within one embedding space: mixing two spaCy models moved a question's top answer from Seats to Invoices.
 
 Where has keyword search missed a question in your system that an embedding would have caught?
 
@@ -68,10 +68,10 @@ Sparse vs dense: the refund question's keyword vector over the docs' 34-word voc
 
 Sizes vary by model: all-MiniLM-L6-v2 gives 384, OpenAI text-embedding-3-small 1,536 by default.
 
-Tweet 4 (280 chars):
+Tweet 4 (272 chars):
 Two things to test before you trust the nearest hit:
 - with stop words dropped, "can be refunded" vs "cannot be refunded" scored 1.000
-- near only counts inside one model: mixing two spaCy models moved an answer
+- near depends on the model: mixing two spaCy models moved an answer
 
 What has keyword search missed in your system?
 
@@ -83,7 +83,7 @@ What an embedding is | RAG series
 
 ## hooks_log row
 
-| RAG #25 | "How do I get my money back?" shares no word with the refund doc. BM25 scored it 0; an embedding, which turns text into a point, ranked it 1st of 5. | "How do I get my money back?" scored 0 against the refund doc in BM25. An embedding ranked that doc 1st of 5. | A (story) |
+| RAG #25 | "How do I get my money back?" shares no word with the refund doc. BM25 scored it 0; an embedding, which turns text into a point, ranked the refund doc 1st of 5. | "How do I get my money back?" scored 0 against the refund doc in BM25. An embedding ranked that doc 1st of 5. | A (story) |
 
 ## Caption shape
 
