@@ -1,0 +1,15 @@
+# RAG #26 (format v3): sources (not posted)
+
+Every example output on the slides is real. `RAG26_verify.py` re-runs each one and checks the slide text against it.
+
+- **Test set:** the 5 made-up help-centre docs (Refunds, Password, Invoices, Export, Seats) and 4 questions from RAG #25, rebuilt inside `RAG26_verify.py`.
+- **Embedding:** spaCy 3.8 `en_core_web_md` 3.8.0 (300-dimensional word vectors, from the spaCy models release on GitHub). A text's vector is the mean of the vectors of its content words (spaCy stop words and punctuation dropped). The vectors are not unit length; that is the point of the post.
+- **Vector lengths (L2 norm):** Password 5.30, Export 4.50, Invoices 4.35, Refunds 3.67, Seats 3.61.
+- **"How do I invite a colleague?" on raw vectors:** cosine Seats 0.453, Invoices 0.413; L2 Seats 4.475, Invoices 4.938; dot product Invoices 8.51, Seats 7.75. Dot product changes the top doc for 1 of the 4 questions (this one).
+- **"Can I download everything as a spreadsheet?":** cosine Export 0.670, Invoices 0.454, Password 0.394; dot Export 16.35, Password 11.32, Invoices 10.69; L2 Export 4.12, Invoices 5.19, Refunds 5.73. Across the 4 questions, raw L2 matched cosine's top doc 4 of 4 times and differed in the top 3 for 3 of them.
+- **FAISS:** faiss-cpu 1.16.0. `IndexFlatIP` and `IndexFlatL2`, exact search. Raw vectors, colleague question: IP Invoices 8.51, Seats 7.75; L2 Seats 20.03, Invoices 24.38 (20.03 = 4.475², so IndexFlatL2 returned squared distances). After `faiss.normalize_L2` on docs and query: IP Seats 0.453, Invoices 0.413; L2 Seats 1.095, Invoices 1.175; L2 = 2 − 2 × IP for all 5 docs and both indexes return the same order.
+- **Math:** for unit vectors, |q − d|² = |q|² + |d|² − 2 q·d = 2 − 2 cos(q, d), and q·d = cos(q, d).
+- **pgvector README** (https://github.com/pgvector/pgvector, master, read 30 Nov 2026): operators `<->` L2 distance, `<#>` (negative) inner product, `<=>` cosine distance; "`<#>` returns the negative inner product since Postgres only supports `ASC` order index scans on operators"; HNSW opclasses `vector_l2_ops`, `vector_ip_ops`, `vector_cosine_ops`; "Add an index for each distance function you want to use."; "If vectors are normalized to length 1 (like OpenAI embeddings), use inner product for best performance."
+- **Sentence Transformers docs, pretrained models** (https://sbert.net/docs/sentence_transformer/pretrained_models.html; source `docs/sentence_transformer/pretrained_models.md` on GitHub main): multi-qa models incl. `multi-qa-mpnet-base-dot-v1`: "These models were tuned to be used with the dot-product similarity score"; other models: "These models produce normalized vectors of length 1, which can be used with dot-product, cosine-similarity and Euclidean distance as the similarity functions".
+- **Sentence Transformers 6.3.0 source** (`sentence_transformer/model.py`, wheel from PyPI): `similarity_fn_name` "If not set, it is automatically set to "cosine" when similarity or similarity_pairwise are first called."
+- **Rendering note:** the pgvector operators `<->` and `<=>` carry zero-width non-joiners in RAG26.json so JetBrains Mono doesn't draw them as arrow ligatures.

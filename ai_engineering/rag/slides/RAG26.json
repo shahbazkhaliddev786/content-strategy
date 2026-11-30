@@ -1,0 +1,248 @@
+{
+  "post": "RAG #26",
+  "module": "RAG embeddings",
+  "topic": "Cosine vs dot product vs L2",
+  "series": {
+    "name": "Embeddings 101",
+    "part": 2,
+    "of": 2
+  },
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Cosine] vs / dot vs L2",
+      "hook": "Same question, three metrics: dot product put Invoices 1st for \"How do I invite a colleague?\" because its vector is longer. Normalize and all three agree.",
+      "inside": [
+        "What cosine, dot product and L2 measure",
+        "A question dot product sent to the wrong doc",
+        "Why unit-length vectors make all three agree",
+        "Which metric your model card asks for"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Three ways / to score [near]",
+      "text": "Search ranks docs by how close their vectors sit to the question's. Each metric defines close differently:",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "q = question vector, d = doc vector",
+          "code": "cos(q, d) = q·d / (|q| |d|)  # higher\ndot(q, d) = q·d              # higher\nl2(q, d)  = |q - d|          # lower"
+        }
+      ],
+      "bullets": [
+        "Cosine: the angle only, from -1 to 1. Length cancels out.",
+        "Dot product: the angle's cosine times both lengths.",
+        "L2 (Euclidean): straight-line distance between points."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Doc vectors have / different [lengths]",
+      "text": "5 made-up help-centre docs, embedded as the average of spaCy `en_core_web_md` word vectors. Each vector's length:",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Vector length (L2 norm), en_core_web_md",
+          "code": "|Password| = 5.30\n|Export|   = 4.50\n|Invoices| = {{4.35}}\n|Refunds|  = 3.67\n|Seats|    = {{3.61}}"
+        }
+      ],
+      "after": "Dot product multiplies the cosine by both lengths, so at equal positive cosine the longer vector wins."
+    },
+    {
+      "type": "body",
+      "title": "Dot product picks / the [wrong] doc",
+      "text": "\"How do I invite a colleague?\" Same vectors, three metrics, top doc for each:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "\"How do I invite a colleague?\"",
+          "options": [
+            {
+              "setting": "Cosine",
+              "tag": "0.453",
+              "output": "1st: Seats",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "L2",
+              "tag": "4.475",
+              "output": "1st: Seats",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Dot product",
+              "tag": "8.51",
+              "output": "1st: Invoices",
+              "state": "bad",
+              "note": "Seats 2nd at 7.75"
+            }
+          ]
+        }
+      ],
+      "after": "Invoices sits at a wider angle (cosine 0.413), but its vector is longer: 4.35 against Seats' 3.61."
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Length reorders / the [rest] too",
+      "text": "\"Can I download everything as a spreadsheet?\" All three put Export 1st. Below it, the order changes:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "options": [
+            {
+              "setting": "Cosine",
+              "tag": "top 3",
+              "output": "Export 0.670 · Invoices 0.454 · Password 0.394",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Dot product",
+              "tag": "top 3",
+              "output": "Export 16.35 · Password 11.32 · Invoices 10.69",
+              "state": "bad",
+              "note": "Password, the longest vector, moves up"
+            },
+            {
+              "setting": "L2",
+              "tag": "top 3",
+              "output": "Export 4.12 · Invoices 5.19 · Refunds 5.73",
+              "state": "neutral",
+              "note": "Refunds replaces Password in 3rd"
+            }
+          ]
+        }
+      ],
+      "after": "Across the 4 questions in the test (2 shown here), raw L2 picked cosine's top doc each time, but its top 3 differed for 3 of them."
+    },
+    {
+      "type": "body",
+      "title": "Normalize, and / all three [agree]",
+      "text": "Scale every vector to length 1 and the three metrics give one ranking:",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "FAISS, after faiss.normalize_L2 on docs and query",
+          "code": "IndexFlatIP  Seats 0.453  Invoices 0.413\nIndexFlatL2  Seats 1.095  Invoices 1.175\n# 1.095 = 2 - 2 × {{0.453}}"
+        }
+      ],
+      "bullets": [
+        "On unit vectors, dot product equals cosine.",
+        "Squared L2 equals 2 − 2 × cosine, so L2 ranks in the same order.",
+        "Both indexes returned all 5 docs in one order."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "FAISS: check what / you [stored]",
+      "text": "FAISS scores the vectors you add as they are. On the raw spaCy vectors:",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "\"How do I invite a colleague?\", raw vectors",
+          "code": "IndexFlatIP  → {{Invoices}} 8.51, Seats 7.75\nIndexFlatL2  → Seats {{20.03}}, Invoices 24.38"
+        }
+      ],
+      "bullets": [
+        "IndexFlatIP on raw vectors is dot product. For cosine, run `faiss.normalize_L2` on docs and queries.",
+        "IndexFlatL2 returned squared distances: 20.03 is 4.475². Take the root before an L2 threshold."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "pgvector: one / operator per [metric]",
+      "text": "pgvector picks the metric by operator, and an index serves one metric:",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "ORDER BY embedding <op> query LIMIT 5",
+          "code": "<‌-‌>  L2 distance      vector_l2_ops\n<#>  -inner product   vector_ip_ops\n<‌=‌>  cosine distance  vector_cosine_ops"
+        }
+      ],
+      "bullets": [
+        "`<#>` is negative because Postgres index scans run in ascending order (README).",
+        "README: \"Add an index for each distance function you want to use.\"",
+        "README: for vectors \"normalized to length 1 (like OpenAI embeddings), use inner product for best performance.\""
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Use the metric / it was [trained] for",
+      "text": "Many model cards name the score the model was trained with. The Sentence Transformers docs list both kinds:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "options": [
+            {
+              "setting": "multi-qa-mpnet-base-dot-v1",
+              "tag": "dot",
+              "output": "\"tuned to be used with the dot-product similarity score\"",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Models with unit-length output",
+              "tag": "any",
+              "output": "\"can be used with dot-product, cosine-similarity and Euclidean distance\"",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "In Sentence Transformers 6.3, `model.similarity` uses cosine when the model sets no `similarity_fn_name`."
+    },
+    {
+      "type": "body",
+      "title": "Which metric / to [pick]",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Normalize, then dot",
+              "items": [
+                "The model card says cosine",
+                "The vectors already have length 1",
+                "Your index is fastest on inner product"
+              ]
+            },
+            {
+              "state": "neutral",
+              "title": "Keep raw lengths",
+              "items": [
+                "The model was tuned for dot product",
+                "Its card names dot product as the score",
+                "A test on your own queries favours raw dot"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "Normalizing a dot-tuned model's vectors turns its score into cosine, a score it wasn't tuned for."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "Cosine: the angle only; higher is closer",
+        "Dot product: cos(angle) × both lengths",
+        "L2: straight-line distance; lower is closer",
+        "Unit-length vectors: one ranking for all three",
+        "FAISS IndexFlatIP on raw input: dot product",
+        "FAISS IndexFlatL2: squared distances",
+        "Follow the metric on the model card"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Ranking means scoring a question against stored doc vectors. Next: the bi-encoder, which embeds docs once, offline, and only the question at search time."
+    }
+  ]
+}
