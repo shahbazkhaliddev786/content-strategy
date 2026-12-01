@@ -1,4 +1,4 @@
-Status: draft (not posted 30 Nov after two revise verdicts: 1st review accuracy (dot-product length claim needed positive cosine, Sentence Transformers version), 2nd review (slide 9 'each model card' overclaim, mirrored line on slide 3, hook pattern too close to RAG #25); second review's fixes applied, needs a fresh review)
+Status: reviewed 1 Dec 2026 (fresh rubric review passed first time, no changes); posted 1 Dec 2026
 
 ## LinkedIn
 
