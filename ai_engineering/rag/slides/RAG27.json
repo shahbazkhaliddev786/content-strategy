@@ -1,0 +1,234 @@
+{
+  "post": "RAG #27",
+  "module": "RAG embeddings",
+  "topic": "Bi-encoders",
+  "series": null,
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Bi-encoders]",
+      "hook": "Your docs get embedded once, offline, so each search runs the model on the question alone. Each doc's vector is fixed before any question arrives.",
+      "inside": [
+        "How a bi-encoder splits the work",
+        "Model calls: bi-encoder vs cross-encoder",
+        "What one vector per doc costs you",
+        "When to add a reranker"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Two texts, / encoded [apart]",
+      "text": "A bi-encoder runs the question and each doc through the encoder separately, then compares the two vectors with a cheap score such as cosine.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "spaCy en_core_web_md, averaged word vectors",
+          "code": "q = embed(\"Can I get a refund on my card?\")\nd = embed(refunds_doc)  # no q here\ncos(q, d)  # {{0.779}}"
+        }
+      ],
+      "bullets": [
+        "The doc's vector doesn't depend on the question, so you can compute it ahead of time.",
+        "Averaged word vectors stand in for the encoder here; production bi-encoders are trained transformers such as Sentence-BERT."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Docs once, / [offline]",
+      "text": "Splitting the encoding is what lets embedding search scale: the heavy work runs before anyone asks.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Offline: chunk the docs and encode every chunk",
+            "Offline: store the vectors in FAISS or pgvector",
+            "Search: encode the question, one model call",
+            "Search: find the nearest stored vectors",
+            "Search: pass the top chunks to the LLM"
+          ]
+        }
+      ],
+      "after": "A new or edited doc gets encoded when it changes; searches reuse the stored vector."
+    },
+    {
+      "type": "body",
+      "title": "Count the / model [calls]",
+      "text": "A cross-encoder reads the question and the doc together as one input, so it runs again for every pair.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "1M docs, 1,000 questions",
+          "options": [
+            {
+              "setting": "Bi-encoder",
+              "tag": "1,001,000",
+              "output": "1M doc encodings, once + 1 per question",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Cross-encoder",
+              "tag": "1,000,000,000",
+              "output": "1M (question, doc) pairs per question",
+              "state": "bad",
+              "note": "No per-doc score to compute ahead of time"
+            }
+          ]
+        }
+      ],
+      "after": "Sentence Transformers docs: clustering 10,000 sentences takes about 65 hours with a cross-encoder and 5 seconds with a bi-encoder."
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Search becomes / a vector [lookup]",
+      "text": "At search time the stored vectors are numbers to compare. Exact search, one CPU core:",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "FAISS IndexFlatIP, 100,000 vectors × 300 dims",
+          "code": "index.search(q, 5)  # median {{4.1 ms}}\n# stored vectors: 120 MB (float32)"
+        }
+      ],
+      "bullets": [
+        "50 searches on random unit vectors, one 2.1 GHz core.",
+        "Exact search time grows with the number of vectors; approximate indexes such as HNSW trade some recall for speed."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "One vector has / to [cover] it all",
+      "text": "The doc's vector is fixed before any question arrives. Put the refund sentence on a 4-topic FAQ page and it shares one vector with password, export and seats:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "\"Can I get a refund on my card?\" (averaged word vectors)",
+          "options": [
+            {
+              "setting": "Refund sentence alone",
+              "tag": "0.779",
+              "output": "1st; Invoices 2nd at 0.530",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Inside the FAQ page",
+              "tag": "0.583",
+              "output": "1st; Invoices 2nd at 0.530",
+              "state": "bad",
+              "note": "Lead over 2nd: 0.249 → 0.053"
+            }
+          ]
+        }
+      ],
+      "after": "Single-topic chunks keep each vector close to what the chunk says."
+    },
+    {
+      "type": "body",
+      "title": "What the vector / [misses]",
+      "text": "A bi-encoder compresses each doc before the question exists. A cross-encoder attends across both texts at once:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "options": [
+            {
+              "setting": "Bi-encoder",
+              "tag": "per text",
+              "output": "One vector per doc: precompute it, index it",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Cross-encoder",
+              "tag": "per pair",
+              "output": "One score per (question, doc) pair",
+              "state": "neutral",
+              "note": "\"does not produce a sentence embedding\""
+            }
+          ]
+        }
+      ],
+      "after": "Sentence Transformers' retrieve & re-rank pattern: the bi-encoder fetches about 100 candidates, a cross-encoder re-ranks them."
+    },
+    {
+      "type": "body",
+      "title": "Same model on / [both] sides",
+      "text": "Question and doc vectors only compare when one model (or a query/doc encoder pair trained together), at one version, made both.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Store this next to the vectors",
+          "code": "meta = {\"model\": \"all-MiniLM-L6-v2\",\n        \"dims\": 384,\n        \"normalized\": True}"
+        }
+      ],
+      "bullets": [
+        "Check the model name before every search; a matching vector size doesn't show it's the same model.",
+        "Two models of the same size mix without an error.",
+        "A model upgrade means re-encoding every doc."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Two calls in / [Sentence] Transformers",
+      "text": "Sentence Transformers 6.3 has one method per side:",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "model = SentenceTransformer(\n    \"all-MiniLM-L6-v2\")\n# offline, once\ndoc_emb = model.{{encode_document}}(chunks)\n# per search\nq_emb = model.{{encode_query}}(question)\nscores = model.similarity(q_emb, doc_emb)"
+        }
+      ],
+      "bullets": [
+        "`encode_query` adds the model's \"query\" prompt if it defines one.",
+        "`encode_document` uses its \"document\", \"passage\" or \"corpus\" prompt, in that order.",
+        "Without prompts or a Router module, both behave like `encode`."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Bi-encoder alone, / or [rerank]",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "A bi-encoder alone",
+              "items": [
+                "No latency room for a second model pass",
+                "Chunks cover one topic each",
+                "Top-k hits on your own test questions look right"
+              ]
+            },
+            {
+              "state": "neutral",
+              "title": "Add a cross-encoder",
+              "items": [
+                "The right doc ranks in the top 100 but below the top 3",
+                "Questions turn on negation or word order",
+                "Latency allows a second model pass per candidate"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "The reranker only scores the shortlist, so the bi-encoder still carries the scale."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "Bi-encoder: question and doc encoded apart",
+        "Docs: encode once, offline; store the vectors",
+        "Search: 1 model call plus a vector lookup",
+        "Cross-encoder: 1 call per (question, doc)",
+        "One vector per chunk: one topic each",
+        "Same model (or encoder pair) and version",
+        "Rerank the top ~100 for top-3 precision"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Today questions and docs went through one model. Next: why a short question and a long passage often need different handling, via query: and passage: prefixes."
+    }
+  ]
+}
