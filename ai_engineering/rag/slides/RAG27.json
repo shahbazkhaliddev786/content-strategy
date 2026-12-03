@@ -61,7 +61,7 @@
             {
               "setting": "Bi-encoder",
               "tag": "1,001,000",
-              "output": "1M doc encodings, once + 1 per question",
+              "output": "1M doc encodings once, then 1 per question",
               "state": "good",
               "note": ""
             },
@@ -86,11 +86,11 @@
         {
           "kind": "code",
           "label": "FAISS IndexFlatIP, 100,000 vectors × 300 dims",
-          "code": "index.search(q, 5)  # median {{4.1 ms}}\n# stored vectors: 120 MB (float32)"
+          "code": "index.search(q, 5)  # median {{4–11 ms}}\n# stored vectors: 120 MB (float32)"
         }
       ],
       "bullets": [
-        "50 searches on random unit vectors, one 2.1 GHz core.",
+        "50 searches on random unit vectors, one 2.1 GHz cloud core; the median varied across runs on 2 and 3 Dec.",
         "Exact search time grows with the number of vectors; approximate indexes such as HNSW trade some recall for speed."
       ]
     },
@@ -161,7 +161,7 @@
         }
       ],
       "bullets": [
-        "Check the model name before every search; a matching vector size doesn't show it's the same model.",
+        "Check the stored model name when you load the index; equal vector sizes don't prove it's one model.",
         "Two models of the same size mix without an error.",
         "A model upgrade means re-encoding every doc."
       ]
@@ -180,7 +180,7 @@
       "bullets": [
         "`encode_query` adds the model's \"query\" prompt if it defines one.",
         "`encode_document` uses its \"document\", \"passage\" or \"corpus\" prompt, in that order.",
-        "Without prompts or a Router module, both behave like `encode`."
+        "Both fall back to `encode` with no prompts or Router."
       ]
     },
     {
@@ -228,7 +228,7 @@
     },
     {
       "type": "teaser",
-      "line": "Today questions and docs went through one model. Next: why a short question and a long passage often need different handling, via query: and passage: prefixes."
+      "line": "Today questions and docs went through one model. Next: why a short question and a long passage often need different handling."
     }
   ]
 }

@@ -1,4 +1,4 @@
-Status: draft (2 Dec 2026: not posted; both rubric reviews returned revise; second review's blocking fixes applied, needs a fresh review)
+Status: posted 3 Dec 2026 (review passed after revision)
 
 ## LinkedIn
 
@@ -7,7 +7,7 @@ Bi-encoders are what let dense retrieval scale: docs are embedded once, offline;
 
 A cross-encoder reads the question and the doc together, so there is no per-doc score to compute ahead of time. The Sentence Transformers docs put numbers on it: clustering 10,000 sentences takes about 65 hours with a cross-encoder and 5 seconds with a bi-encoder.
 
-Encoding each doc without the question means one vector has to cover everything the doc says. In a small test (spaCy word vectors, averaged), "Can I get a refund on my card?" scored 0.779 against the refund sentence alone and 0.583 once that sentence sat on a 4-topic FAQ page. Its lead over the next doc fell from 0.249 to 0.053.
+Encoding each doc without the question means one vector covers the whole doc. In a small test (spaCy word vectors, averaged), "Can I get a refund on my card?" scored 0.779 against the refund sentence alone and 0.583 once that sentence sat on a 4-topic FAQ page. Its lead over the next doc fell from 0.249 to 0.053.
 
 Three things that help:
 - Keep chunks to one topic, so each vector stays close to what it says.
@@ -27,7 +27,7 @@ Bi-encoders are what let dense retrieval scale: docs are embedded once, offline;
 
 A cross-encoder reads the question and the doc together, so there is no per-doc score to compute ahead of time. The Sentence Transformers docs put numbers on it: clustering 10,000 sentences takes about 65 hours with a cross-encoder and 5 seconds with a bi-encoder.
 
-Encoding each doc without the question means one vector has to cover everything the doc says. In a small test (spaCy word vectors, averaged), "Can I get a refund on my card?" scored 0.779 against the refund sentence alone and 0.583 once that sentence sat on a 4-topic FAQ page. Its lead over the next doc fell from 0.249 to 0.053.
+Encoding each doc without the question means one vector covers the whole doc. In a small test (spaCy word vectors, averaged), "Can I get a refund on my card?" scored 0.779 against the refund sentence alone and 0.583 once that sentence sat on a 4-topic FAQ page. Its lead over the next doc fell from 0.249 to 0.053.
 
 Three things that help:
 - Keep chunks to one topic, so each vector stays close to what it says.

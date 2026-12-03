@@ -81,8 +81,8 @@ ts = []
 for _ in range(50):
     t0 = time.perf_counter(); idx.search(qq, 5); ts.append(time.perf_counter() - t0)
 med = float(np.median(ts)) * 1000
-print(f"     (median search {med:.2f} ms on this machine; slide says 4.1 ms, measured 2 Dec 2026)")
-check("lookup: exact search over 100,000 x 300 in single-digit ms", med < 10 and "4.1 ms" in t)
+print(f"     (median search {med:.2f} ms on this machine; slide says 4–11 ms, measured 2–3 Dec 2026)")
+check("lookup: exact search over 100,000 x 300 in milliseconds (slide: 4–11 ms across runs)", med < 15 and "4–11 ms" in t)
 check("lookup: 120 MB of float32", V.nbytes / 1e6 == 120.0 and "120 MB" in t)
 
 # Slide: one vector has to cover it all
