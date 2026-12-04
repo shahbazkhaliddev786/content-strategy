@@ -1,0 +1,265 @@
+{
+  "post": "RAG #28",
+  "module": "RAG embeddings",
+  "topic": "Symmetric vs asymmetric embeddings",
+  "series": null,
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Symmetric] vs / asymmetric",
+      "hook": "A 6-word question and the 29-word chunk that answers it are different kinds of text. Asymmetric models, such as E5 with its query and passage prefixes, are trained for that pairing.",
+      "inside": [
+        "Why a question and its answer look unalike",
+        "Questions matching other questions",
+        "Prefixes: copy them from the model card",
+        "When symmetric is the right pick"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Two shapes / of [text]",
+      "text": "In RAG, a 6-word question has to find a 29-word chunk of steps that shares few of its words.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "One question, its answer",
+          "options": [
+            {
+              "setting": "Query",
+              "tag": "6 words",
+              "output": "How do I reset my password?",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Answer chunk",
+              "tag": "29 words",
+              "output": "Open Settings, choose Security and click Send reset link. We email a link that stays valid for 30 minutes…",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Sentence Transformers docs: symmetric search has a query and corpus entries \"of about the same length\".",
+        "Asymmetric search pairs \"a short query (like a question or some keywords)\" with a longer paragraph."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Symmetric: / either [side]",
+      "text": "A symmetric model treats both inputs as the same kind of text, so they can swap places:",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Stand-in: spaCy word vectors, averaged, no pair training",
+          "code": "cos(embed(\"How to learn Python online?\"),\n    embed(\"How to learn Python on the web?\"))\n# {{0.900}}"
+        }
+      ],
+      "bullets": [
+        "Use it for duplicates, paraphrases and clustering.",
+        "Docs' training example: Quora Duplicate Questions."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Questions find / [questions]",
+      "text": "Same stand-in, query \"How do I reset my password?\":",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Ranked by cosine, averaged word vectors",
+          "options": [
+            {
+              "setting": "1st",
+              "tag": "0.948",
+              "output": "How do I reset my router?",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "2nd",
+              "tag": "0.860",
+              "output": "How do I change my username?",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "3rd",
+              "tag": "0.743",
+              "output": "Open Settings, choose Security and click Send reset link…",
+              "state": "neutral",
+              "note": "The answer"
+            },
+            {
+              "setting": "4th",
+              "tag": "0.560",
+              "output": "Invoices are emailed on the first day of each month…",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Averaged vectors follow shared words (\"How do I … my\"). No E5 or BGE model ran here."
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Asymmetric: / trained on [pairs]",
+      "text": "An asymmetric model learns from (query, passage) pairs, so a question is pulled toward the passage that answers it.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Related training examples in the Sentence Transformers docs",
+          "options": [
+            {
+              "setting": "Symmetric",
+              "tag": "Quora",
+              "output": "Question ↔ duplicate question",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Asymmetric",
+              "tag": "MS MARCO",
+              "output": "Search query → passage that answers it",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "The docs: for asymmetric tasks, \"flipping the query and the entries in your corpus usually does not make sense.\""
+    },
+    {
+      "type": "body",
+      "title": "Prefixes name / the [role]",
+      "text": "Many asymmetric models mark each input's role with a prefix. E5's model card:",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "intfloat/e5-large-v2",
+          "code": "\"{{query: }}how much protein should a female eat\"\n\"{{passage: }}As a general guideline, ...\""
+        }
+      ],
+      "bullets": [
+        "E5's FAQ on prefixes: \"Yes, this is how the model is trained, otherwise you will see a performance degradation.\"",
+        "For symmetric tasks with E5, put \"query: \" on both sides."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Each model has / its own [prefix]",
+      "text": "Copy the prefixes from the model card. A model not trained with them reads them as extra words:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "options": [
+            {
+              "setting": "E5",
+              "tag": "both sides",
+              "output": "\"query: \" on questions, \"passage: \" on chunks",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "BGE v1.5",
+              "tag": "queries only",
+              "output": "\"Represent this sentence for searching relevant passages: \"",
+              "state": "good",
+              "note": "Card: no instruction on passages"
+            },
+            {
+              "setting": "Stand-in + E5 prefixes",
+              "tag": "untrained",
+              "output": "Every score moved; the answer stayed 3rd",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Prompts in / [Sentence] Transformers",
+      "text": "Sentence Transformers 6.3 applies a model's saved prompts per side. Pass them yourself when the model has none saved:",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "model = SentenceTransformer(\n    \"intfloat/e5-large-v2\",\n    prompts={\"query\": \"query: \",\n             \"passage\": \"passage: \"})\nd = model.{{encode_document}}(chunks)\nq = model.{{encode_query}}(question)"
+        }
+      ],
+      "bullets": [
+        "`encode_document` uses the \"document\", \"passage\" or \"corpus\" prompt, in that order.",
+        "With no saved prompts and no separate query/document modules, all three return the same embeddings."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "A missing prefix / raises no [error]",
+      "text": "Prefixed and plain inputs give vectors of the same size, so a mismatch runs without an error. E5's card warns of \"a performance degradation\".",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Store this next to the vectors",
+          "code": "meta = {\"model\": \"intfloat/e5-large-v2\",\n        \"query_prefix\": \"query: \",\n        \"doc_prefix\": \"passage: \"}"
+        }
+      ],
+      "bullets": [
+        "The doc prefix is baked into every stored vector; changing it means re-embedding the corpus.",
+        "Use the same query prefix in search code, evals and any batch jobs."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Symmetric or / [asymmetric]",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "neutral",
+              "title": "Symmetric fits",
+              "items": [
+                "Finding duplicate tickets or questions",
+                "Matching a question to stored FAQ questions",
+                "Clustering texts of similar length"
+              ]
+            },
+            {
+              "state": "good",
+              "title": "Asymmetric fits",
+              "items": [
+                "Questions or keywords against doc chunks (RAG)",
+                "Queries much shorter than the chunks",
+                "Keyword-style search over paragraphs"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "BGE's card on its query instruction: choose \"the setting that achieves better performance on your task\"."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "Symmetric: inputs alike, order swappable",
+        "Asymmetric: short query → longer passage",
+        "RAG over doc chunks: asymmetric model",
+        "Prefixes: copy them from the model card",
+        "E5: query: / passage:; BGE: queries only",
+        "Store the prefixes with the index",
+        "New doc prefix means re-embed the corpus"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Today: match the model to the shape of your search. Next: choosing among the models that fit, with your own queries."
+    }
+  ]
+}
