@@ -1,17 +1,17 @@
-Status: draft (not posted 4 Dec 2026: two rubric reviews returned revise; the second review's fixes are applied, needs a fresh review; the caption now reads as shape B, the same as RAG #27, so rework it to A or C)
+Status: posted 5 Dec 2026 (carried over from 4 Dec; 5 Dec: caption reworked to shape C, fresh review passed)
 
 ## LinkedIn
 
-RAG over doc chunks is asymmetric search, per the Sentence Transformers docs: short query, longer passage.
-Symmetric embedding models treat both inputs alike; asymmetric ones train for that pairing.
+Symmetric vs asymmetric embeddings: RAG over doc chunks is asymmetric search, a short question against a longer passage.
+Pick a model trained for that pairing and feed it its prefixes.
 
-A stand-in shows the risk: spaCy word vectors, averaged, with no pair training, scored "How do I reset my router?" 0.948, "How do I change my username?" 0.860 and the reset steps 0.743 for "How do I reset my password?". They follow shared words. No E5 or BGE model ran in this test.
+The Sentence Transformers docs split semantic search in two. Symmetric: query and corpus entries "of about the same length", such as duplicate questions. Asymmetric: "a short query (like a question or some keywords)" against a longer paragraph.
 
-Asymmetric models train on (query, passage) pairs such as MS MARCO, and many mark each side with a prefix. E5's model card, on whether you need "query: " and "passage: ": "Yes, this is how the model is trained, otherwise you will see a performance degradation."
+In a stand-in test (averaged spaCy word vectors, no pair training), "How do I reset my password?" ranked "How do I reset my router?" 1st at 0.948 and the reset steps 3rd at 0.743. Shared words decided the order. No E5 or BGE model ran here.
 
-Check three things:
-- Copy the prefixes from the model card. E5 prefixes both sides; BGE v1.5 adds an instruction to queries only.
-- Store the prefixes with the index. A missing one raises no error.
+Three lines from the cheat sheet:
+- Prefixes: copy them from the model card. E5 uses "query: " and "passage: "; BGE v1.5 adds an instruction to queries only.
+- Store the prefixes with the index. A missing one raises no error, and E5's card warns of "a performance degradation".
 - A new doc prefix means re-embedding the corpus.
 
 Symmetric still fits duplicate detection and matching a question to stored FAQ questions.
@@ -24,16 +24,16 @@ Tomorrow: choosing embeddings without trusting the leaderboard
 
 ## Instagram
 
-RAG over doc chunks is asymmetric search, per the Sentence Transformers docs: short query, longer passage.
-Symmetric embedding models treat both inputs alike; asymmetric ones train for that pairing.
+Symmetric vs asymmetric embeddings: RAG over doc chunks is asymmetric search, a short question against a longer passage.
+Pick a model trained for that pairing and feed it its prefixes.
 
-A stand-in shows the risk: spaCy word vectors, averaged, with no pair training, scored "How do I reset my router?" 0.948, "How do I change my username?" 0.860 and the reset steps 0.743 for "How do I reset my password?". They follow shared words. No E5 or BGE model ran in this test.
+The Sentence Transformers docs split semantic search in two. Symmetric: query and corpus entries "of about the same length", such as duplicate questions. Asymmetric: "a short query (like a question or some keywords)" against a longer paragraph.
 
-Asymmetric models train on (query, passage) pairs such as MS MARCO, and many mark each side with a prefix. E5's model card, on whether you need "query: " and "passage: ": "Yes, this is how the model is trained, otherwise you will see a performance degradation."
+In a stand-in test (averaged spaCy word vectors, no pair training), "How do I reset my password?" ranked "How do I reset my router?" 1st at 0.948 and the reset steps 3rd at 0.743. Shared words decided the order. No E5 or BGE model ran here.
 
-Check three things:
-- Copy the prefixes from the model card. E5 prefixes both sides; BGE v1.5 adds an instruction to queries only.
-- Store the prefixes with the index. A missing one raises no error.
+Three lines from the cheat sheet:
+- Prefixes: copy them from the model card. E5 uses "query: " and "passage: "; BGE v1.5 adds an instruction to queries only.
+- Store the prefixes with the index. A missing one raises no error, and E5's card warns of "a performance degradation".
 - A new doc prefix means re-embedding the corpus.
 
 Symmetric still fits duplicate detection and matching a question to stored FAQ questions.
@@ -46,8 +46,8 @@ Tomorrow: choosing embeddings without trusting the leaderboard
 
 ## Facebook
 
-RAG over doc chunks is asymmetric search, per the Sentence Transformers docs: short query, longer passage.
-Symmetric embedding models treat both inputs alike; asymmetric ones train for that pairing.
+Symmetric vs asymmetric embeddings: RAG over doc chunks is asymmetric search, a short question against a longer passage.
+Pick a model trained for that pairing, and copy its query and passage prefixes from the model card.
 
 Which embedding model runs your retrieval, and do you set its query prefix yourself?
 
@@ -83,8 +83,8 @@ Symmetric vs asymmetric embeddings: query and passage prefixes | RAG series
 
 ## hooks_log row
 
-| RAG #28 | A 6-word question and the 29-word chunk that answers it are different kinds of text. Asymmetric models, such as E5 with its query and passage prefixes, are trained for that pairing. | RAG over doc chunks is asymmetric search, per the Sentence Transformers docs: short query, longer passage. | B (claim) |
+| RAG #28 | A 6-word question and the 29-word chunk that answers it are different kinds of text. Asymmetric models, such as E5 with its query and passage prefixes, are trained for that pairing. | Symmetric vs asymmetric embeddings: RAG over doc chunks is asymmetric search, a short question against a longer passage. | C (checklist preview) |
 
 ## Caption shape
 
-B (claim)
+C (checklist preview)

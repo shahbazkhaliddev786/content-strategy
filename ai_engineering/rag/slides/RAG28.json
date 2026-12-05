@@ -112,7 +112,7 @@
       "visuals": [
         {
           "kind": "variants",
-          "caption": "Related training examples in the Sentence Transformers docs",
+          "caption": "Training examples in the docs",
           "options": [
             {
               "setting": "Symmetric",
@@ -131,7 +131,7 @@
           ]
         }
       ],
-      "after": "The docs: for asymmetric tasks, \"flipping the query and the entries in your corpus usually does not make sense.\""
+      "after": "On asymmetric tasks, \"flipping the query and the entries in your corpus usually does not make sense.\""
     },
     {
       "type": "body",
@@ -145,8 +145,8 @@
         }
       ],
       "bullets": [
-        "E5's FAQ on prefixes: \"Yes, this is how the model is trained, otherwise you will see a performance degradation.\"",
-        "For symmetric tasks with E5, put \"query: \" on both sides."
+        "E5's FAQ: \"Yes, this is how the model is trained, otherwise you will see a performance degradation.\"",
+        "On symmetric tasks, E5 takes \"query: \" on both sides."
       ]
     },
     {
@@ -195,7 +195,7 @@
       ],
       "bullets": [
         "`encode_document` uses the \"document\", \"passage\" or \"corpus\" prompt, in that order.",
-        "With no saved prompts and no separate query/document modules, all three return the same embeddings."
+        "Without saved prompts or separate query/document modules, all three give identical vectors."
       ]
     },
     {
@@ -242,7 +242,7 @@
           ]
         }
       ],
-      "after": "BGE's card on its query instruction: choose \"the setting that achieves better performance on your task\"."
+      "after": "BGE's card treats the query instruction as optional: test both and keep the better one."
     },
     {
       "type": "cheatsheet",
