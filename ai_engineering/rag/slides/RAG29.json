@@ -1,0 +1,278 @@
+{
+  "post": "RAG #29",
+  "module": "RAG embeddings",
+  "topic": "Choosing embeddings",
+  "series": null,
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Choosing] / embeddings",
+      "hook": "Which retriever wins depends on your test questions. Ten in the docs' own words put the answer 1st for BM25 and two vector models, 10 of 10 each. In everyday words: 2, 5 and 4.",
+      "inside": [
+        "Which leaderboard column to read",
+        "A 20-question eval on your own docs",
+        "Why doc-worded questions tied all three",
+        "How the cut-off changes the result"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "The leaderboard / is an [average]",
+      "text": "MTEB (Massive Text Embedding Benchmark) ranks models across many task types. Its overall score mixes in classification and clustering, which a RAG retriever doesn't run.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "MTEB paper, EACL 2023",
+          "options": [
+            {
+              "setting": "Scope",
+              "tag": "2023",
+              "output": "8 task types, 58 datasets, 112 languages, 33 models",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Finding",
+              "tag": "quote",
+              "output": "\"no particular text embedding method dominates across all tasks\"",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "For RAG, sort by the Retrieval column. Most of its English tasks in the mteb library score nDCG@10, a top-10 ranking score."
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Check what it / [trained] on",
+      "text": "MTEB maintainers, 2025: \"The highest ranking models achieve their scores by training on benchmark tasks\".",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "mteb 2.27, ModelMeta.zero_shot_percentage",
+          "code": "overlap = training_datasets & benchmark_datasets\nperc_overlap = 100 * (len(overlap)\n                     / len(benchmark_datasets))\nreturn int({{100 - perc_overlap}})"
+        }
+      ],
+      "bullets": [
+        "Zero-shot 100%: no benchmark sets in its training.",
+        "No declared training data: no percentage shown.",
+        "Lower: some benchmark datasets were in its training data."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Filter before / you [test]",
+      "text": "The leaderboard is good at cutting the list. Drop models that fail your hard limits first:",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Language: your docs' and your users' languages",
+            "Max input tokens: at least your chunk length",
+            "Dimensions: dims × 4 bytes per vector (float32)",
+            "License and hosting: API or your own servers"
+          ]
+        }
+      ],
+      "after": "Take the 3 to 5 that survive, with a keyword baseline such as BM25, into your own eval."
+    },
+    {
+      "type": "body",
+      "title": "Build a small / [eval] set",
+      "text": "The score that decides is retrieval on your chunks with your queries.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Collect real questions from search logs or tickets",
+            "Label the chunk that answers each one",
+            "Mix doc terms with everyday wording",
+            "Run every candidate on the same chunks",
+            "Score at the k you send to the LLM"
+          ]
+        }
+      ],
+      "after": "Keep the set out of any fine-tuning data, so the score stays honest."
+    },
+    {
+      "type": "body",
+      "title": "Three dicts / hold the [eval]",
+      "text": "This post's test: 16 help-center docs for a made-up SaaS product and 20 labeled questions.",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "corpus = {\"scim\": \"SCIM provisioning creates and\n  deactivates member accounts...\", ...}\nqueries = {\"q12\": \"someone left the company, how\n  do their logins get shut off...\", ...}\n{{relevant_docs}} = {\"q12\": {\"scim\"}, ...}"
+        }
+      ],
+      "bullets": [
+        "10 questions reuse the docs' terms (\"SCIM provisioning deactivate accounts\").",
+        "10 use everyday words for the same needs."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "20 queries, / three [retrievers]",
+      "text": "Small, reproducible stand-ins: BM25 and averaged spaCy word vectors (md: 20k vectors, lg: 343k). Swap in E5, BGE or any candidate.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Answer found, out of 20",
+          "options": [
+            {
+              "setting": "BM25",
+              "tag": "keyword",
+              "output": "Top 1: 12 · Top 3: 15 · MRR 0.673",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "spaCy md",
+              "tag": "vectors",
+              "output": "Top 1: 15 · Top 3: 15 · MRR 0.782",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "spaCy lg",
+              "tag": "vectors",
+              "output": "Top 1: 14 · Top 3: 18 · MRR 0.808",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "MRR averages 1/rank of the answer: 1.0 means it was always 1st."
+    },
+    {
+      "type": "body",
+      "title": "Doc words / make a [tie]",
+      "text": "Split the 20 questions by wording and the totals tell two different stories:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Answer ranked 1st, out of 10",
+          "options": [
+            {
+              "setting": "Doc terms",
+              "tag": "10 queries",
+              "output": "BM25 10 · md 10 · lg 10",
+              "state": "neutral",
+              "note": "Can't tell them apart"
+            },
+            {
+              "setting": "Everyday words",
+              "tag": "10 queries",
+              "output": "BM25 2 · md 5 · lg 4",
+              "state": "neutral",
+              "note": "Gaps appear"
+            }
+          ]
+        }
+      ],
+      "after": "Those questions share terms with the answer doc, so even BM25 ranks it 1st. \"how do their logins get shut off\" put the SCIM doc 9th in BM25."
+    },
+    {
+      "type": "body",
+      "title": "The [cut-off] / moves the gap",
+      "text": "Same runs: at top 1 the vector models are one question apart; at top 3, lg leads by three.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Answer found, out of 20",
+          "max": 20,
+          "rows": [
+            {
+              "label": "md @1",
+              "value": 15,
+              "text": "15"
+            },
+            {
+              "label": "lg @1",
+              "value": 14,
+              "text": "14"
+            },
+            {
+              "label": "md @3",
+              "value": 15,
+              "text": "15"
+            },
+            {
+              "label": "lg @3",
+              "value": 18,
+              "text": "18"
+            }
+          ]
+        }
+      ],
+      "after": "If your pipeline sends 3 chunks to the LLM, compare Recall@3 first."
+    },
+    {
+      "type": "body",
+      "title": "One query is / 5 [points]",
+      "text": "With 20 questions, each one moves Recall by 5 percentage points.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "spaCy md vs lg, answer ranked 1st",
+          "options": [
+            {
+              "setting": "Total",
+              "tag": "Recall@1",
+              "output": "md 15, lg 14: a gap of 1 question",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Per question",
+              "tag": "flips",
+              "output": "They disagree on 5 of the 20",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Read the questions that flipped before picking.",
+        "md won 3 of the flips, lg 2: add questions before you call it."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Score it with / [Sentence] Transformers",
+      "text": "Sentence Transformers 6.3 takes the same three dicts. Set each metric's cut-offs to the k you send:",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "ev = {{InformationRetrievalEvaluator}}(\n    queries=queries, corpus=corpus,\n    relevant_docs=relevant_docs,\n    accuracy_at_k=[1, 3, 5],\n    precision_recall_at_k=[1, 3, 5],\n    mrr_at_k=[1, 3, 5],\n    ndcg_at_k=[1, 3, 5],\n    name=\"helpcenter\")\nresults = ev(model)"
+        }
+      ],
+      "bullets": [
+        "MAP keeps its default cut-off of 100.",
+        "Run it once per shortlisted model, on the same dicts."
+      ]
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "MTEB: a shortlist, sorted by Retrieval",
+        "Check zero-shot %: trained on the test?",
+        "Filter: language, max tokens, dims, license",
+        "Eval: real questions, labeled answer chunks",
+        "Mix doc terms with everyday wording",
+        "Compare at the k you send to the LLM",
+        "20 questions: 1 question = 5 points"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Today: measure candidate models on your own questions. Next: when every one of them misses your jargon, train the embedding space on your own pairs."
+    }
+  ]
+}
