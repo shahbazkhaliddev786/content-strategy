@@ -1,4 +1,4 @@
-Status: draft (not posted 6 Dec: both rubric reviews returned revise; second review's fixes applied, needs a fresh review)
+Status: posted 7 Dec 2026 (carried over from 6 Dec; 7 Dec: 1st fresh review revise (slide 3 zero-shot bullet), fixed; 2nd review passed)
 
 ## LinkedIn
 

@@ -56,9 +56,9 @@
         }
       ],
       "bullets": [
-        "Zero-shot 100%: no benchmark sets in its training.",
+        "Zero-shot 100%: no benchmark sets declared in training.",
         "No declared training data: no percentage shown.",
-        "Lower: some benchmark datasets were in its training data."
+        "Lower: some benchmark sets declared in its training."
       ]
     },
     {
@@ -161,7 +161,7 @@
               "tag": "10 queries",
               "output": "BM25 10 · md 10 · lg 10",
               "state": "neutral",
-              "note": "Can't tell them apart"
+              "note": "All three score 10 of 10"
             },
             {
               "setting": "Everyday words",
@@ -238,7 +238,7 @@
       ],
       "bullets": [
         "Read the questions that flipped before picking.",
-        "md won 3 of the flips, lg 2: add questions before you call it."
+        "md won 3 of the flips, lg 2: add questions before deciding."
       ]
     },
     {
@@ -254,7 +254,7 @@
       ],
       "bullets": [
         "MAP keeps its default cut-off of 100.",
-        "Run it once per shortlisted model, on the same dicts."
+        "Run it per shortlisted embedding model; score BM25 separately."
       ]
     },
     {
@@ -272,7 +272,7 @@
     },
     {
       "type": "teaser",
-      "line": "Today: measure candidate models on your own questions. Next: when every one of them misses your jargon, train the embedding space on your own pairs."
+      "line": "Today: measure candidate models on your own questions. Next: when the candidates miss your jargon, train the embedding space on your own pairs."
     }
   ]
 }
