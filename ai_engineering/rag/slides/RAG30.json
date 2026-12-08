@@ -1,0 +1,274 @@
+{
+  "post": "RAG #30",
+  "module": "RAG embeddings",
+  "topic": "Fine-tuning embeddings",
+  "series": null,
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Fine-tuning] / embeddings",
+      "hook": "Kestrel, your deploy doc, ranked 5th for \"roll back a bad deploy\" on a general model. In a small stand-in test, 24 training pairs lifted held-out questions answered 1st from 8 of 24 to 17.",
+      "inside": [
+        "Why codenamed docs rank low",
+        "Triplet loss on question–doc pairs",
+        "Scoring on questions held out of training",
+        "When fine-tuning is worth the re-embed"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Codenames / [hide] the answer",
+      "text": "When docs use codenames and users ask in plain words, a general model has no link between the two.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Query: \"roll back a bad deploy\", 12 wiki docs",
+          "options": [
+            {
+              "setting": "Kestrel",
+              "tag": "answer",
+              "output": "\"Kestrel: run kestrel undo with the release ID to revert a release. Kestrel keeps the last 20 releases per service.\"",
+              "state": "bad",
+              "note": "Ranked 5th"
+            },
+            {
+              "setting": "Osprey",
+              "tag": "wrong",
+              "output": "\"Osprey issues short-lived mTLS certs for service-to-service traffic. Certs rotate every 24 hours.\"",
+              "state": "neutral",
+              "note": "Ranked 1st"
+            }
+          ]
+        }
+      ],
+      "after": "In spaCy's word vectors, kestrel's nearest neighbours are birds: sparrowhawk, peregrine."
+    },
+    {
+      "type": "body",
+      "title": "Teach it / with [pairs]",
+      "text": "Fine-tuning changes the model so its vectors move: each question toward the doc that answers it, away from docs that don't.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Collect real questions from search logs or tickets",
+            "Pair each with the doc or chunk that answers it",
+            "Hold some questions out of training",
+            "Train, then re-embed the whole corpus",
+            "Score on the held-out questions"
+          ]
+        }
+      ],
+      "after": "A good base model plus your own eval comes first: it proves the gap is real."
+    },
+    {
+      "type": "body",
+      "title": "Triplet loss / in one [line]",
+      "text": "Three vectors per example: an anchor (the question), a positive (its doc), a negative (a wrong doc).",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Sentence Transformers 6.3, TripletLoss",
+          "code": "loss = max(||anchor - positive||\n         - ||anchor - negative||\n         + {{margin}}, 0)"
+        }
+      ],
+      "bullets": [
+        "Zero once the positive is closer than the negative by at least the margin.",
+        "Defaults: Euclidean distance, margin 5.",
+        "The docstring: \"Margin is an important hyperparameter\"."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "This post's / [stand-in]",
+      "text": "Hugging Face models weren't available for this test, so it trains a small layer on top of fixed word vectors.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Setup",
+          "options": [
+            {
+              "setting": "Base",
+              "tag": "spaCy lg",
+              "output": "Mean word vector per text, 300 dims",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Tuned",
+              "tag": "+ layer",
+              "output": "300×300 linear layer, starts as identity",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Data",
+              "tag": "12 docs",
+              "output": "48 questions: 24 to train, 24 held out",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Triplet loss, margin 0.5, a random wrong doc as the negative, 200 passes, seed 0."
+    },
+    {
+      "type": "body",
+      "title": "Held-out: / 8 to [17]",
+      "text": "Answer ranked 1st, before and after 24 training pairs.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Answer ranked 1st, out of 24",
+          "options": [
+            {
+              "setting": "Train",
+              "tag": "24 questions",
+              "output": "Base 8 · Tuned 24",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Held-out",
+              "tag": "24 questions",
+              "output": "Base 8 · Tuned 17",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Stand-in: a 300×300 layer on spaCy word vectors, triplet loss, margin 0.5. Training questions hit 24 of 24; only held-out ones show what carries over."
+    },
+    {
+      "type": "body",
+      "title": "Read every / [question]",
+      "text": "Rank of the answer doc for three held-out questions, base model and then tuned:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Held-out questions, rank out of 12",
+          "options": [
+            {
+              "setting": "Kestrel",
+              "tag": "5th → 1st",
+              "output": "\"roll back a bad deploy\"",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Heron",
+              "tag": "11th → 1st",
+              "output": "\"report on revenue from a copy of production data\"",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Osprey",
+              "tag": "1st → 4th",
+              "output": "\"secure connections inside the cluster\"",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "A higher total can hide questions that got worse. Look at those before you ship."
+    },
+    {
+      "type": "body",
+      "title": "Check what you / didn't [train]",
+      "text": "Fine-tuning can make a model worse on text outside your pairs. Keep a second eval from another domain.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "20 help-center questions, same tuned layer",
+          "options": [
+            {
+              "setting": "Base",
+              "tag": "spaCy lg",
+              "output": "Top 1: 14 · Top 3: 18",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Tuned",
+              "tag": "wiki pairs",
+              "output": "Top 1: 15 · Top 3: 19",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "No drop in this run. Recheck after each fine-tune."
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "With Sentence / [Transformers]",
+      "text": "MultipleNegativesRankingLoss needs only (question, doc) pairs: the other docs in each batch act as negatives.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Sentence Transformers 6.3, imports left out",
+          "code": "model = SentenceTransformer(BASE)\ntrain = Dataset.from_dict({\n    \"anchor\": questions,\n    \"positive\": answer_chunks})\nloss = {{MultipleNegativesRankingLoss}}(model)\nargs = SentenceTransformerTrainingArguments(\n    output_dir=\"ft\", batch_sampler=\n    BatchSamplers.NO_DUPLICATES)\nSentenceTransformerTrainer(model=model,\n    args=args, train_dataset=train,\n    loss=loss).train()"
+        }
+      ],
+      "bullets": [
+        "NO_DUPLICATES keeps repeat texts out of each batch.",
+        "mine_hard_negatives finds close wrong docs."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Worth the / [re-embed]?",
+      "text": "A tuned model writes new vectors, so every doc in the index gets embedded again.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Fine-tune when",
+              "items": [
+                "Your eval shows misses on your own terms",
+                "Stronger base models leave the same gap",
+                "Logs or tickets give you real pairs",
+                "You can re-embed the whole corpus"
+              ]
+            },
+            {
+              "state": "bad",
+              "title": "Hold off when",
+              "items": [
+                "You have no held-out questions to score it",
+                "A better base model closes the gap",
+                "Misses are exact IDs: add BM25"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "First: base model + your own eval",
+        "Data: real pairs from logs or tickets",
+        "Loss: MNRL (pairs) or triplet loss",
+        "Score only on questions held out of training",
+        "Read the questions that got worse",
+        "Re-check a second, general eval set",
+        "Budget for re-embedding the whole corpus"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "This post retrains the space. Next: shrink each vector and trade dimensions against storage and recall."
+    }
+  ]
+}
