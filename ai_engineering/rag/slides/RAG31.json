@@ -1,0 +1,224 @@
+{
+  "post": "RAG #31",
+  "module": "RAG embeddings",
+  "topic": "Matryoshka embeddings",
+  "series": null,
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Matryoshka] / embeddings",
+      "hook": "OpenAI's text-embedding-3-large, cut from 3072 numbers to 256, still beat the full 1536-number ada-002 on MTEB. OpenAI's docs credit Matryoshka training.",
+      "inside": [
+        "What MRL trains into the first dims",
+        "Storage per million vectors",
+        "Cutting ordinary vs. ordered vectors",
+        "Shortlist small, rerank full"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "One vector, / many [sizes]",
+      "text": "Matryoshka Representation Learning (MRL) also applies the loss to the first 64, 128, 256… numbers, so each prefix works as an embedding.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Sentence Transformers 6.3",
+          "code": "loss = MultipleNegativesRankingLoss(model)\nloss = {{MatryoshkaLoss}}(model, loss,\n    [768, 512, 256, 128, 64])"
+        }
+      ],
+      "bullets": [
+        "Kusupati et al., 2022: up to 14× smaller embeddings at the same ImageNet accuracy.",
+        "OpenAI's docs say its text-embedding-3 models were trained with this technique."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Dimensions are / a cost [dial]",
+      "text": "Each float32 number takes 4 bytes. One million vectors, stored at four sizes:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "1,000,000 vectors, float32",
+          "options": [
+            {"setting": "3072 dims", "tag": "3-large", "output": "12.29 GB", "state": "bad", "note": ""},
+            {"setting": "1536 dims", "tag": "3-small", "output": "6.14 GB", "state": "neutral", "note": ""},
+            {"setting": "256 dims", "tag": "cut", "output": "1.02 GB", "state": "good", "note": ""},
+            {"setting": "64 dims", "tag": "cut", "output": "0.26 GB", "state": "good", "note": ""}
+          ]
+        }
+      ],
+      "after": "Exact (flat) search does one multiply-add per dimension per vector, so its compute shrinks by the same ratio."
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Ask for / [fewer] dims",
+      "text": "OpenAI's API and Sentence Transformers both cut for you. OpenAI's defaults: 1536 for text-embedding-3-small, 3072 for -large.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Not run here: needs an API key or a download",
+          "code": "client.embeddings.create(\n    model=\"text-embedding-3-small\",\n    input=texts, {{dimensions=256}})\n\nmodel = SentenceTransformer(NAME,\n    {{truncate_dim=256}})"
+        }
+      ],
+      "bullets": [
+        "OpenAI's docs call the dimensions parameter \"the suggested approach\".",
+        "truncate_dim cuts any model's output. A model trained without MRL loses more."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "This post's / [stand-in]",
+      "text": "No Matryoshka model could be downloaded for this test, so it compares two orderings of the same vectors.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Setup",
+          "options": [
+            {"setting": "Ordinary", "tag": "spaCy lg", "output": "Mean word vector per sentence, 300 dims", "state": "neutral", "note": ""},
+            {"setting": "Ordered", "tag": "+ PCA", "output": "Same vectors rotated: highest-variance dims first", "state": "neutral", "note": ""},
+            {"setting": "Data", "tag": "Brown", "output": "10,000 sentences, 200 other sentences as queries", "state": "neutral", "note": ""}
+          ]
+        }
+      ],
+      "after": "Score: the average share of each query's full-length top 10 a cut vector still finds. PCA puts the highest-variance directions first, a rough stand-in for MRL's front-loading, with no MRL training."
+    },
+    {
+      "type": "body",
+      "title": "Same cut, / two [orders]",
+      "text": "Average share of the full 300-dim top 10 still found after the cut:",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "% of full-length top 10 kept",
+          "max": 100,
+          "rows": [
+            {"label": "Ordinary 128", "value": 53, "text": "53%"},
+            {"label": "Ordered 128", "value": 80, "text": "80%"},
+            {"label": "Ordinary 64", "value": 34, "text": "34%", "state": "bad"},
+            {"label": "Ordered 64", "value": 64, "text": "64%"},
+            {"label": "Ordinary 32", "value": 20, "text": "20%", "state": "bad"},
+            {"label": "Ordered 32", "value": 46, "text": "46%"}
+          ]
+        }
+      ],
+      "after": "Stand-in: spaCy vectors reordered by a PCA rotation, with no MRL model involved. At 64 dims, the ordered vectors kept almost twice as much."
+    },
+    {
+      "type": "body",
+      "title": "Trained MRL / keeps [more]",
+      "text": "The Sentence Transformers docs compare two mpnet models on STS Benchmark: one trained with MatryoshkaLoss, one without.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "At 8.3% of the size (64 of 768 dims)",
+          "options": [
+            {"setting": "MRL", "tag": "MatryoshkaLoss", "output": "98.37% of its full-size score", "state": "good", "note": ""},
+            {"setting": "Standard", "tag": "MNRL only", "output": "96.46% of its full-size score", "state": "neutral", "note": ""}
+          ]
+        }
+      ],
+      "after": "This uses a different metric from the stand-in: similarity scores on sentence pairs. Measure retrieval on your own data."
+    },
+    {
+      "type": "body",
+      "title": "Shortlist small, / rerank [full]",
+      "text": "Search every vector with a short prefix, then re-score only the shortlist with full vectors. Ordered stand-in:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "% of full-length top 10 found",
+          "options": [
+            {"setting": "32 dims", "tag": "top 50", "output": "89.0%", "state": "neutral", "note": "then 300 dims"},
+            {"setting": "64 dims", "tag": "top 100", "output": "99.6%", "state": "good", "note": "then 300 dims"}
+          ]
+        }
+      ],
+      "after": "The Sentence Transformers docs name this use case \"shortlisting and reranking\"."
+    },
+    {
+      "type": "body",
+      "title": "Normalize / after the [cut]",
+      "text": "Cut a unit-length vector and the prefix is shorter than 1: in the ordered stand-in, 64-dim prefixes averaged 0.91. Dot product then stops matching cosine.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "numpy",
+          "code": "v = v[:256]\nv = v / {{np.linalg.norm(v)}}"
+        }
+      ],
+      "bullets": [
+        "Same stand-in at 64 dims: dot product and cosine picked different top results for 107 of 200 queries.",
+        "OpenAI's docs: after a manual cut, \"you need to be sure to normalize\".",
+        "Sentence Transformers cuts first, then normalizes when normalize_embeddings=True."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Pick the size / by [measuring]",
+      "text": "Treat the size as a budget decision, backed by your own eval.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Set a storage and latency budget",
+            "Embed your eval questions and docs at full size",
+            "Cut to 1024, 512, 256 and 128; score each",
+            "Pick the smallest size within your accepted drop",
+            "Keep the full vectors: a new size is a re-cut"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Cut, or keep / [full] size?",
+      "text": "Truncation pays off on models built for it.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Cut when",
+              "items": [
+                "The model card says MRL or Matryoshka",
+                "Storage or RAM is the limit",
+                "A full-size rerank follows the shortlist",
+                "Your eval shows a drop you accept"
+              ]
+            },
+            {
+              "state": "bad",
+              "title": "Keep full size when",
+              "items": [
+                "The model wasn't trained for truncation",
+                "Recall on your eval drops too far",
+                "The index already fits your budget"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "Check the model card: MRL-trained or not",
+        "Bytes per vector: dims × 4 (float32)",
+        "Cut with dimensions= or truncate_dim=",
+        "Normalize again after a manual cut",
+        "Pick the size on your own eval",
+        "Shortlist short, rerank with full vectors",
+        "Store full vectors; re-cut later"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Today's vectors shrink inside one space. Next: text and images in one embedding space."
+    }
+  ]
+}
