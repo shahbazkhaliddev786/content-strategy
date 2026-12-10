@@ -505,7 +505,7 @@ pre.code mark.cm .s, pre.code mark.cm .n { color: var(--ink); }
 /* bars: real values (distances, scores) with threshold lines */
 .bars { background: var(--mist); border-radius: 24px; padding: 24px 30px 24px; }
 .bars .cap { font-family: "JetBrains Mono", monospace; font-weight: 500; font-size: 26px; color: var(--graphite); margin-bottom: 16px; }
-.bgrid { display: grid; grid-template-columns: 84px 1fr 104px; column-gap: 16px; row-gap: calc(var(--s) * 12px); }
+.bgrid { display: grid; grid-template-columns: minmax(84px, max-content) 1fr 104px; column-gap: 16px; row-gap: calc(var(--s) * 12px); }
 .blabel { grid-column: 1; font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: 26px; align-self: center; }
 .btrack { grid-column: 2; height: calc(var(--s) * 36px); background: var(--paper); border-radius: 8px; align-self: center; }
 .btrack i { display: block; height: 100%; background: var(--ink); border-radius: 8px; }

@@ -1,4 +1,4 @@
-Status: draft (not posted 9 Dec 2026: two rubric reviews returned revise; the 2nd review's fixes are applied, needs a fresh review)
+Status: draft (carried over from 9 Dec; 10 Dec fresh rubric review passed, optional PCA-wording fix applied)
 
 ## LinkedIn
 
@@ -7,7 +7,7 @@ Per OpenAI's docs, text-embedding-3-large cut to 256 dims beat the full 1536-dim
 
 Matryoshka Representation Learning (MRL) applies the training loss to prefixes too (64, 128, 256…), so each prefix works as an embedding on its own. At 4 bytes a number, one million 3072-dim vectors take 12.29 GB; cut to 256, 1.02 GB.
 
-Without MRL, training gives the first dims no special role. In this post's stand-in (spaCy vectors, 10,000 sentences), a 64-dim cut kept 34% of the full-length top 10, averaged over 200 queries. The same vectors reordered by PCA, which front-loads the vector the way MRL does with no MRL training, kept 64%.
+Without MRL, training gives the first dims no special role. In this post's stand-in (spaCy vectors, 10,000 sentences), a 64-dim cut kept 34% of the full-length top 10, averaged over 200 queries. The same vectors reordered by PCA (highest-variance directions first, a rough stand-in for MRL's front-loading, with no MRL training) kept 64%.
 
 Two habits for any cut:
 → Normalize after cutting by hand. OpenAI's docs: "you need to be sure to normalize".
@@ -26,7 +26,7 @@ Per OpenAI's docs, text-embedding-3-large cut to 256 dims beat the full 1536-dim
 
 Matryoshka Representation Learning (MRL) applies the training loss to prefixes too (64, 128, 256…), so each prefix works as an embedding on its own. At 4 bytes a number, one million 3072-dim vectors take 12.29 GB; cut to 256, 1.02 GB.
 
-Without MRL, training gives the first dims no special role. In this post's stand-in (spaCy vectors, 10,000 sentences), a 64-dim cut kept 34% of the full-length top 10, averaged over 200 queries. The same vectors reordered by PCA, which front-loads the vector the way MRL does with no MRL training, kept 64%.
+Without MRL, training gives the first dims no special role. In this post's stand-in (spaCy vectors, 10,000 sentences), a 64-dim cut kept 34% of the full-length top 10, averaged over 200 queries. The same vectors reordered by PCA (highest-variance directions first, a rough stand-in for MRL's front-loading, with no MRL training) kept 64%.
 
 Two habits for any cut:
 → Normalize after cutting by hand. OpenAI's docs: "you need to be sure to normalize".
@@ -62,10 +62,10 @@ MatryoshkaLoss(model, loss, [768, 512, 256, 128, 64])
 
 Their docs: at 8.3% of the size, an MRL model kept 98.37% of its score; a standard one, 96.46%.
 
-Tweet 3 (267 chars):
+Tweet 3 (261 chars):
 Without MRL, training gives the first dims no special role. Stand-in test (spaCy vectors, 10,000 sentences): a 64-dim cut kept 34% of the full-length top 10 on average.
 
-Same vectors reordered by PCA, which front-loads them the way MRL does with no MRL training: 64%.
+Same vectors reordered by PCA (highest-variance dims first, a rough stand-in for MRL): 64%.
 
 Tweet 4 (247 chars):
 Two habits for any cut: normalize again after cutting by hand, and shortlist with short vectors, then rerank with full ones (stand-in: 64 dims, top 100, rerank: 99.6% of the full top 10).
