@@ -1,0 +1,270 @@
+{
+  "post": "RAG #32",
+  "module": "RAG embeddings",
+  "topic": "Cross-modal embeddings",
+  "series": null,
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Cross-modal] / embeddings",
+      "hook": "In one CLIP index with text chunks, \"a photo of a cup of coffee\" ranks the coffee photo 5th, behind a help doc on inviting a colleague. Keep photos in their own index.",
+      "inside": [
+        "How CLIP trains one shared space",
+        "Text-to-photo search, real scores",
+        "Why a mixed index buries photos",
+        "CLIP's 77-token text limit"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "One space, / two [encoders]",
+      "text": "CLIP trains an image encoder and a text encoder together, so a photo and its caption land close in one shared space.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Collect image–caption pairs",
+            "Encode every image and every caption in a batch",
+            "Pull each matching pair together, push the other pairs apart",
+            "At search time, embed the query text and compare by cosine"
+          ]
+        }
+      ],
+      "bullets": [
+        "Radford et al., 2021: CLIP learned from 400 million (image, text) pairs.",
+        "Encoders trained separately, with no alignment step, produce spaces that don't line up."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "This post's / [model]",
+      "text": "This test runs a public OpenCLIP checkpoint, smaller than OpenAI's CLIP.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Setup",
+          "options": [
+            {
+              "setting": "Model",
+              "tag": "OpenCLIP",
+              "output": "RN50-quickgelu trained on YFCC-15M, 1024 dims",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Photos",
+              "tag": "scikit-image",
+              "output": "10 sample photos: coffee, cat, rocket…",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Text",
+              "tag": "help docs",
+              "output": "10 short help-doc chunks",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "A smaller model and dataset than OpenAI's CLIP, so the exact scores belong to this checkpoint. Test your own model on your own images."
+    },
+    {
+      "type": "body",
+      "title": "Text finds / the [photo]",
+      "text": "Embed the photos with the image encoder and the query with the text encoder, then rank by cosine.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "open_clip 4.3 · OpenCLIP RN50, YFCC-15M",
+          "code": "img = model.{{encode_image}}(photos)\nq = model.{{encode_text}}(tok([query]))\nscores = norm(q) @ norm(img).T"
+        },
+        {
+          "kind": "variants",
+          "caption": "Top photo, cosine",
+          "options": [
+            {
+              "setting": "\"a photo of a cup of coffee\"",
+              "tag": "",
+              "output": "coffee, 0.284",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "\"galaxies in deep space\"",
+              "tag": "",
+              "output": "Hubble deep field, 0.281",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "\"a man with a camera\"",
+              "tag": "",
+              "output": "cameraman, 0.303",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "9 of 10 queries put the right photo 1st. Across the 10 queries, the right photo scored 0.155 to 0.303."
+    },
+    {
+      "type": "body",
+      "title": "Cross-modal / scores run [low]",
+      "text": "Add 10 help-doc chunks, embedded with CLIP's text encoder, to the same index. For \"a photo of a cup of coffee\", four chunks outscore the coffee photo:",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Cosine to the query",
+          "max": 0.6,
+          "rows": [
+            {
+              "label": "Invite a colleague…",
+              "value": 0.566,
+              "text": "0.566",
+              "state": "bad"
+            },
+            {
+              "label": "Export your data…",
+              "value": 0.378,
+              "text": "0.378",
+              "state": "bad"
+            },
+            {
+              "label": "Rate limits…",
+              "value": 0.346,
+              "text": "0.346",
+              "state": "bad"
+            },
+            {
+              "label": "Office closed…",
+              "value": 0.288,
+              "text": "0.288",
+              "state": "bad"
+            },
+            {
+              "label": "Coffee photo",
+              "value": 0.284,
+              "text": "0.284"
+            }
+          ]
+        }
+      ],
+      "after": "The right photo comes 5th. This matches the modality gap Liang et al. (NeurIPS 2022) describe: images and text sit \"at arm's length\" in the shared space, so text-to-text scores run higher."
+    },
+    {
+      "type": "body",
+      "title": "Mixed index / buries [photos]",
+      "text": "Same 10 queries, two indexes:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Right photo ranked 1st",
+          "options": [
+            {
+              "setting": "Photos only",
+              "tag": "10 photos",
+              "output": "9 of 10 queries",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Mixed",
+              "tag": "+10 chunks",
+              "output": "2 of 10 queries",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "8 of 10 queries: a text chunk beat the right photo.",
+        "No photo scored above 0.303 here, so a cutoff above that, set from text scores, would drop every photo."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "One index / per [modality]",
+      "text": "Search photos and text separately, give each its own score cutoff, then show both result lists.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Sketch: two searches, one query",
+          "code": "photo_hits = {{photo_index}}.search(\n    clip_text(query), k=3)\nchunk_hits = {{chunk_index}}.search(\n    text_model(query), k=5)"
+        }
+      ],
+      "bullets": [
+        "Here, 23 of 100 query-to-chunk scores were above 0.303, the best any photo reached.",
+        "The chunk index can use your usual text embedding model; the photo index needs CLIP's text encoder for the query."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "77 tokens, / then a [cut]",
+      "text": "CLIP's text encoder reads 77 tokens, start and end markers included. open_clip's tokenizer drops the rest; OpenAI's clip.tokenize raises an error unless truncate=True.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "open_clip 4.3",
+          "code": "tok.context_length      # {{77}}\nlen(tok.encode(a))      # 98\ncos(embed(a), embed(b)) # {{1.000000}}"
+        }
+      ],
+      "bullets": [
+        "a and b are 98-token chunks that differ only after token 77: identical vectors.",
+        "Queries and image captions usually fit in 77 tokens; send long doc chunks to a text embedding model."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "When [CLIP] / fits",
+      "text": "A shared space earns its place when the thing you retrieve is a picture.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Use it when",
+              "items": [
+                "Users search photos or diagrams with words",
+                "Images have no useful captions",
+                "You need image-to-image search too"
+              ]
+            },
+            {
+              "state": "bad",
+              "title": "Move on when",
+              "items": [
+                "Targets are long text chunks",
+                "You need one score scale across text and images",
+                "Your own test images rank poorly"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "Shared space: encoders trained or aligned together",
+        "Query text with CLIP's text encoder",
+        "Expect low text-to-image cosines",
+        "Keep photos and text in separate indexes",
+        "Set a score cutoff per index",
+        "CLIP text: 77 tokens; your tokenizer cuts or errors",
+        "Test on your own images and queries"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Today's two encoders compare because they were trained together. Next: what happens when vectors from two different models meet in one index."
+    }
+  ]
+}

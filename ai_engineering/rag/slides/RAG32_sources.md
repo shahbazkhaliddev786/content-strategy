@@ -1,0 +1,13 @@
+# RAG #32 (format v3): sources (not posted)
+
+Every example output on the slides is real. `RAG32_verify.py` re-runs each one and checks the slide and caption text against it.
+
+- **Model (stand-in for OpenAI's CLIP):** Hugging Face and openaipublic.azureedge.net are not reachable from the run's sandbox (agent proxy 403), so OpenAI's CLIP weights could not be loaded; the slides say so. Used: OpenCLIP `RN50-quickgelu`, pretrained tag `yfcc15m` (listed by `open_clip.list_pretrained()`), checkpoint `rn50-quickgelu-yfcc15m-455df137.pt` from the open_clip GitHub release `v0.2-weights` (sha256 prefix 455df137). open_clip_torch 4.3.0, torch 2.15.0 (CPU). Model config: `embed_dim` 1024, text `context_length` 77. Image and text vectors are L2-normalized; scores are cosine.
+- **Photos:** 10 sample photos bundled with scikit-image 0.26.0 (`skimage.data`): astronaut, chelsea (cat), coffee, rocket, coins, camera (cameraman), hubble_deep_field, horse (silhouette), page (printed text), brick. Preprocessed with open_clip's own transform.
+- **Text chunks:** 10 short help-doc sentences written for this test (listed in the verify script).
+- **Queries:** 10 short text queries, one per photo (listed in the verify script).
+- **Results:** photo-only index: right photo 1st for 9 of 10 (miss: "a page of printed text" → horse, 0.167; the page photo 0.155, 2nd). Right-photo scores 0.155–0.303. Mixed index (10 photos + 10 chunks): right photo 1st for 2 of 10; a chunk scored above the right photo in 8 of 10. "a photo of a cup of coffee": "Invite a colleague…" 0.566, "Export your data…" 0.378, "Rate limits…" 0.346, "Our office is closed…" 0.288, coffee photo 0.284 (5th). Highest photo score for any query: 0.303; 23 of 100 query-to-chunk scores were above it.
+- **77-token limit:** two chunks of 98 tokens (open_clip tokenizer, without start/end markers), identical for their first 77+ tokens and different only at the end: cosine 1.000000. open_clip's tokenizer docstring: "all CLIP models use 77 as the context length".
+- **CLIP paper:** Radford et al., "Learning Transferable Visual Models From Natural Language Supervision", arXiv 2103.00020 (ICML 2021): "a dataset of 400 million (image, text) pairs collected from the internet"; pre-training task "predicting which caption goes with which image".
+- **Modality gap:** Liang et al., "Mind the Gap: Understanding the Modality Gap in Multi-modal Contrastive Representation Learning", NeurIPS 2022, arXiv 2203.02053: "different data modalities (e.g. images and texts) are embedded at arm's length in their shared representation".
+- **Code on the "One index per modality" slide** (`photo_index.search`, `clip_text`, `text_model`) is a pattern sketch with placeholder names, not a library API; not run.
