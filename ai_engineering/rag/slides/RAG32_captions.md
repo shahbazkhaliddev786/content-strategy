@@ -1,4 +1,4 @@
-Status: draft (11 Dec: not posted, both rubric reviews returned revise; second review's top fixes applied, needs a fresh review)
+Status: posted 12 Dec 2026 (fresh review on 12 Dec: revise, then passed after revision)
 
 ## LinkedIn
 
@@ -84,7 +84,7 @@ Cross-modal embeddings for text and image search | RAG series
 
 ## hooks_log row
 
-| RAG #32 | In one CLIP index with text chunks, "a photo of a cup of coffee" ranks the coffee photo 5th, behind a help doc on inviting a colleague. Keep photos in their own index. | Cross-modal embeddings let a text query find a photo: in one shared CLIP space, 9 of 10 test queries ranked the right photo first. | A (story) |
+| RAG #32 | Search "a photo of a cup of coffee" in a CLIP index that also holds help docs: "Invite a colleague" scores 0.566, the coffee photo 0.284. Give photos their own index. | Cross-modal embeddings let a text query find a photo: in one shared CLIP space, 9 of 10 test queries ranked the right photo first. | A (story) |
 
 ## Caption shape
 

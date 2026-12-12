@@ -6,7 +6,7 @@ RN50-quickgelu trained on YFCC-15M from the open_clip GitHub release (v0.2-weigh
 
 Why this model: Hugging Face and OpenAI's CLIP download host are not reachable from the sandbox. This checkpoint is a
 real CLIP-style model (a ResNet-50 image encoder and a transformer text encoder trained together, contrastively), but
-smaller and trained on less data than OpenAI's CLIP, so its scores are its own.
+the same RN50 architecture OpenAI released, trained on far less data (YFCC-15M), so its scores are its own.
 Data: 10 sample photos bundled with scikit-image (skimage.data) and 10 short help-doc chunks written for this test.
 """
 import importlib, json, re, subprocess, sys, tempfile, urllib.request, hashlib

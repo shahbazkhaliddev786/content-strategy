@@ -7,7 +7,7 @@
     {
       "type": "cover",
       "title": "[Cross-modal] / embeddings",
-      "hook": "In one CLIP index with text chunks, \"a photo of a cup of coffee\" ranks the coffee photo 5th, behind a help doc on inviting a colleague. Keep photos in their own index.",
+      "hook": "Search \"a photo of a cup of coffee\" in a CLIP index that also holds help docs: \"Invite a colleague\" scores 0.566, the coffee photo 0.284. Give photos their own index.",
       "inside": [
         "How CLIP trains one shared space",
         "Text-to-photo search, real scores",
@@ -39,7 +39,7 @@
       "type": "body",
       "instagram": false,
       "title": "This post's / [model]",
-      "text": "This test runs a public OpenCLIP checkpoint, smaller than OpenAI's CLIP.",
+      "text": "This test runs a public OpenCLIP checkpoint: RN50 (an architecture OpenAI also released), here trained on far less data than OpenAI's CLIP.",
       "visuals": [
         {
           "kind": "variants",
@@ -69,7 +69,7 @@
           ]
         }
       ],
-      "after": "A smaller model and dataset than OpenAI's CLIP, so the exact scores belong to this checkpoint. Test your own model on your own images."
+      "after": "YFCC-15M holds about 15 million pairs to CLIP's 400 million, so the exact scores belong to this checkpoint. Test your own model on your own images."
     },
     {
       "type": "body",
@@ -253,18 +253,18 @@
       "type": "cheatsheet",
       "title": "[Cheat] sheet",
       "rows": [
-        "Shared space: encoders trained or aligned together",
+        "Shared space: encoders trained or aligned together",
         "Query text with CLIP's text encoder",
         "Expect low text-to-image cosines",
         "Keep photos and text in separate indexes",
         "Set a score cutoff per index",
-        "CLIP text: 77 tokens; your tokenizer cuts or errors",
+        "CLIP text: 77 tokens; your tokenizer cuts or errors",
         "Test on your own images and queries"
       ]
     },
     {
       "type": "teaser",
-      "line": "Today's two encoders compare because they were trained together. Next: what happens when vectors from two different models meet in one index."
+      "line": "Today's two encoders can be compared because they were trained together. Next: what happens when vectors from two different models meet in one index."
     }
   ]
 }
