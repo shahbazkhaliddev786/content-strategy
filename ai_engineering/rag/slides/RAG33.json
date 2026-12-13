@@ -1,0 +1,303 @@
+{
+  "post": "RAG #33",
+  "module": "RAG embeddings",
+  "topic": "Embedding drift",
+  "series": null,
+  "slides": [
+    {
+      "type": "cover",
+      "title": "Embedding / [drift]",
+      "hook": "Same-size embedding drift raises no error. In a 20-question test, a new model querying the old model's index put the right doc 1st 3 times, down from 9.",
+      "inside": [
+        "Why two models' vectors don't mix",
+        "New queries on an old index, measured",
+        "The half-migrated index trap",
+        "A safe re-index and cutover"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Each model, / its own [space]",
+      "text": "A vector is a position in one model's space. Embed the same doc with two independently trained models and, here, the vectors barely relate.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Same doc, old vs new model: cosine",
+          "options": [
+            {
+              "setting": "\"Single sign-on (SSO)…\"",
+              "tag": "",
+              "output": "0.023",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "\"SCIM provisioning…\"",
+              "tag": "",
+              "output": "-0.035",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "\"Seats: each active…\"",
+              "tag": "",
+              "output": "0.098",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Both OpenCLIP models here output 1024 numbers per text; position 1 means something different in each.",
+        "Here, embedding drift means vectors from two model versions stop being comparable."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "This post's / [models]",
+      "text": "Two open checkpoints that run here stand in for an old and a new embedding model.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Setup",
+          "options": [
+            {
+              "setting": "Old model",
+              "tag": "OpenCLIP",
+              "output": "RN50 text encoder trained on YFCC-15M, 1024 dims",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "New model",
+              "tag": "OpenCLIP",
+              "output": "Same architecture trained on CC12M, 1024 dims",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Test set",
+              "tag": "help docs",
+              "output": "16 help-center docs, 20 labeled questions",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "CLIP text encoders are weak text retrievers, so compare the gaps between settings and test your own models on your own questions."
+    },
+    {
+      "type": "body",
+      "title": "New query, / old [index]",
+      "text": "20 labeled questions over 16 help docs, three ways to pair query and doc vectors:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Right doc ranked 1st",
+          "options": [
+            {
+              "setting": "Old query → old index",
+              "tag": "",
+              "output": "9 of 20",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "New query → old index",
+              "tag": "",
+              "output": "3 of 20",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "New query → new index",
+              "tag": "",
+              "output": "11 of 20",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "A random pick from 16 docs averages 1.25 of 20, so the mixed pairing lands close to chance."
+    },
+    {
+      "type": "body",
+      "title": "One question, / [16th] of 16",
+      "text": "\"Can we move our data to Europe after signing up?\" against the same 16 docs:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Top result",
+          "options": [
+            {
+              "setting": "Old model, old index",
+              "tag": "",
+              "output": "Data residency, 0.484",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "New query, old index",
+              "tag": "",
+              "output": "Seats, 0.060",
+              "state": "bad",
+              "note": "Data residency ranked 16th of 16"
+            }
+          ]
+        }
+      ],
+      "after": "The right doc went from first to last, and every result still looked like a normal search response."
+    },
+    {
+      "type": "body",
+      "title": "Same size, / no [error]",
+      "text": "faiss checks the dimension, so a size mismatch fails loudly. When both models output 1024 numbers, the query runs and returns normal-looking results.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "faiss 1.16 · index built with the old model",
+          "code": "idx = faiss.IndexFlatIP(1024)\nidx.search(new_model_q, 3)  # {{runs}}\nidx.search(q_300_dims, 3)\n# {{AssertionError}}"
+        }
+      ],
+      "bullets": [
+        "OpenAI's text-embedding-ada-002 and text-embedding-3-small both return 1536 numbers by default.",
+        "Swapping one for the other in the query path passes every dimension check."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Half-migrated / [index]",
+      "text": "Re-embed 8 of the 16 docs with the new model, leave 8 old, and query with the new model:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "20 questions, mixed index",
+          "options": [
+            {
+              "setting": "Top hit from the re-embedded half",
+              "tag": "",
+              "output": "20 of 20",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "Right doc ranked 1st",
+              "tag": "",
+              "output": "6 of 20",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Old vectors scored near 0 against new queries, so the old half sank out of sight.",
+        "Re-embedding in place leaves the index in this state until the last doc is done."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Top scores / [collapse]",
+      "text": "Here, mixed spaces showed up in the score of each query's best match:",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Top-1 cosine, median of 20 questions",
+          "max": 0.6,
+          "rows": [
+            {
+              "label": "Old → old",
+              "value": 0.496,
+              "text": "0.496"
+            },
+            {
+              "label": "New → new",
+              "value": 0.456,
+              "text": "0.456"
+            },
+            {
+              "label": "New → old",
+              "value": 0.058,
+              "text": "0.058",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Here, the highest mixed score (0.087) sat below the lowest same-model score (0.247).",
+        "Log the top-1 score per query; a sudden shift after a deploy can point to a model mismatch."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Re-index / [alongside]",
+      "text": "Build the new index next to the old one, which keeps serving until the switch.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Create a second index for the new model",
+            "Re-embed every chunk; store the model name with each vector",
+            "Run your eval questions against both indexes",
+            "Switch reads when the new index wins clearly",
+            "Keep the old index for rollback"
+          ]
+        }
+      ],
+      "bullets": [
+        "Cached query vectors came from the old model; clear or re-embed them at the switch."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Gate the / [cutover]",
+      "text": "Each model searches its own index, scored on the same 20 labeled questions:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Right doc in the top 1 / top 3",
+          "options": [
+            {
+              "setting": "Old model, old index",
+              "tag": "",
+              "output": "9 / 12 of 20",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "New model, new index",
+              "tag": "",
+              "output": "11 / 13 of 20",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Switch when the new pair wins by a clear margin; 2 more right out of 20 is thin, so add questions first. If it loses, keep the old index."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "Compare vectors from one model only",
+        "Same dimension, new model: no error",
+        "Store the model name with every vector",
+        "Re-embed all docs into a new index",
+        "Re-embed or clear cached query vectors",
+        "Compare both indexes on your eval set",
+        "Keep the old index for rollback"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "With one model and one clean index, the next question is speed. Checking every vector is exact but slow, so search settles for \"good enough\" on purpose."
+    }
+  ]
+}
