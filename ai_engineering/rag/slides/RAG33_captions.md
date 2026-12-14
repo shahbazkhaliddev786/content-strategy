@@ -1,11 +1,11 @@
-Status: draft (written 13 Dec 2026; not posted: both rubric reviews returned revise; second review's fixes applied, needs a fresh review)
+Status: draft (written 13 Dec 2026; not posted 13 or 14 Dec: both rubric reviews returned revise each day; 14 Dec second review's fixes applied (stand-in scope on X tweet 1 and Facebook, cosine line scoped to one doc, shorter cover hook), needs a fresh review)
 
 ## LinkedIn
 
 Embedding drift: upgrade to an embedding model with the same vector size but keep the old index, and search breaks without an error.
-In a small test, right answers ranked 1st fell from 9 of 20 to 3.
+In a 20-question test, right answers ranked 1st fell from 9 of 20 to 3.
 
-Vectors from two models sit in different spaces. Embed the same help doc with both and the two vectors score a cosine of 0.023. A new-model query against old-model vectors lands near chance (3 of 20 right; chance is 1.25): "Can we move our data to Europe after signing up?" put the data residency doc 16th of 16.
+Vectors from two models sit in different spaces. One help doc, embedded by both, gave two vectors with a cosine of 0.023. A new-model query against old-model vectors lands near chance (3 of 20 right; chance is 1.25): "Can we move our data to Europe after signing up?" put the data residency doc 16th of 16.
 
 A dimension check misses it when the sizes match. OpenAI's text-embedding-ada-002 and text-embedding-3-small both return 1536 numbers by default, so that swap passes every dimension check.
 
@@ -25,9 +25,9 @@ Tomorrow: exact vs approximate nearest-neighbor search
 ## Instagram
 
 Embedding drift: upgrade to an embedding model with the same vector size but keep the old index, and search breaks without an error.
-In a small test, right answers ranked 1st fell from 9 of 20 to 3.
+In a 20-question test, right answers ranked 1st fell from 9 of 20 to 3.
 
-Vectors from two models sit in different spaces. Embed the same help doc with both and the two vectors score a cosine of 0.023. A new-model query against old-model vectors lands near chance (3 of 20 right; chance is 1.25): "Can we move our data to Europe after signing up?" put the data residency doc 16th of 16.
+Vectors from two models sit in different spaces. One help doc, embedded by both, gave two vectors with a cosine of 0.023. A new-model query against old-model vectors lands near chance (3 of 20 right; chance is 1.25): "Can we move our data to Europe after signing up?" put the data residency doc 16th of 16.
 
 A dimension check misses it when the sizes match. OpenAI's text-embedding-ada-002 and text-embedding-3-small both return 1536 numbers by default, so that swap passes every dimension check.
 
@@ -47,7 +47,7 @@ Tomorrow: exact vs approximate nearest-neighbor search
 ## Facebook
 
 Embedding drift: upgrade to an embedding model with the same vector size but keep the old index, and search breaks without an error.
-In a small test, right answers ranked 1st fell from 9 of 20 to 3, and one question's right doc went from 1st to 16th of 16. Re-embed everything into a second index, test it, then switch.
+In a 20-question test on two open stand-in models, right answers ranked 1st fell from 9 of 20 to 3, and one question's right doc went from 1st to 16th of 16. Re-embed everything into a second index, test it, then switch.
 
 Did your last model upgrade re-index alongside or in place?
 
@@ -55,10 +55,10 @@ Did your last model upgrade re-index alongside or in place?
 
 ## X thread
 
-Tweet 1 (241 chars):
+Tweet 1 (260 chars):
 Embedding drift: upgrade to an embedding model with the same vector size but keep the old index, and search breaks without an error.
 
-In a small test, right answers ranked 1st fell from 9 of 20 to 3. A random pick from 16 docs averages 1.25.
+In a 20-question test on two open stand-in models, right answers ranked 1st fell from 9 of 20 to 3. Random picks average 1.25.
 
 Tweet 2 (260 chars):
 Two models put the same text in different spaces. One help doc, embedded by both, gave two vectors with a cosine of 0.023.
@@ -85,7 +85,7 @@ Embedding drift and re-indexing on a model upgrade | RAG series
 
 ## hooks_log row
 
-| RAG #33 | Same-size embedding drift raises no error. In a 20-question test, a new model querying the old model's index put the right doc 1st 3 times, down from 9. | Embedding drift: upgrade to an embedding model with the same vector size but keep the old index, and search breaks without an error. | B (claim) |
+| RAG #33 | Upgrade to a same-size embedding model and the old index raises no error. Over 20 test questions, new-model queries put the right doc 1st 3 times; old ones managed 9. | Embedding drift: upgrade to an embedding model with the same vector size but keep the old index, and search breaks without an error. | B (claim) |
 
 ## Caption shape
 

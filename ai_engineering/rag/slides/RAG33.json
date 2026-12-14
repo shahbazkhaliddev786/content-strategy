@@ -7,7 +7,7 @@
     {
       "type": "cover",
       "title": "Embedding / [drift]",
-      "hook": "Same-size embedding drift raises no error. In a 20-question test, a new model querying the old model's index put the right doc 1st 3 times, down from 9.",
+      "hook": "Upgrade to a same-size embedding model and the old index raises no error. Over 20 test questions, new-model queries put the right doc 1st 3 times; old ones managed 9.",
       "inside": [
         "Why two models' vectors don't mix",
         "New queries on an old index, measured",
