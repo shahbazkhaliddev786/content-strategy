@@ -121,7 +121,7 @@ check("every same-doc cosine below 0.15", max(abs(c) for c in same_doc_cos) < 0.
 s3 = slide("New query"); o3 = [o["output"] for o in s3["visuals"][0]["options"]]
 check("old→old 9, new→old 3, new→new 11 of 20", o3 == [f"{R['old','old']['top1']} of 20", f"{R['new','old']['top1']} of 20", f"{R['new','new']['top1']} of 20"] == ["9 of 20", "3 of 20", "11 of 20"])
 check("random baseline 20/16 = 1.25", 20 / 16 == 1.25 and "1.25 of 20" in s3["after"])
-check("cover: 1st 3 times vs 9", "1st 3 times" in S[0]["hook"] and "managed 9" in S[0]["hook"] and "20 test questions" in S[0]["hook"])
+check("cover: ranked 1st fell from 9 of 20 to 3", f"ranked 1st fell from {R['old','old']['top1']} of 20 to {R['new','old']['top1']}" in S[0]["hook"])
 s4 = slide("One question"); o4 = [o["output"] for o in s4["visuals"][0]["options"]]
 so = R["old", "old"]["s"][eu]; sx = R["new", "old"]["s"][eu]
 check("Europe: old top Data residency 0.484; new→old top Seats 0.060, Data residency 16th",

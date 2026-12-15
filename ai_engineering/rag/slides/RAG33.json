@@ -7,7 +7,7 @@
     {
       "type": "cover",
       "title": "Embedding / [drift]",
-      "hook": "Upgrade to a same-size embedding model and the old index raises no error. Over 20 test questions, new-model queries put the right doc 1st 3 times; old ones managed 9.",
+      "hook": "An embedding model upgrade can keep the vector size, so the old index raises no error. In a test on two open models, right answers ranked 1st fell from 9 of 20 to 3.",
       "inside": [
         "Why two models' vectors don't mix",
         "New queries on an old index, measured",
@@ -164,7 +164,7 @@
         }
       ],
       "bullets": [
-        "OpenAI's text-embedding-ada-002 and text-embedding-3-small both return 1536 numbers by default.",
+        "OpenAI's text-embedding-ada-002 and text-embedding-3-small both default to 1536 numbers.",
         "Swapping one for the other in the query path passes every dimension check."
       ]
     },
@@ -195,14 +195,14 @@
         }
       ],
       "bullets": [
-        "Old vectors scored near 0 against new queries, so the old half sank out of sight.",
+        "Old vectors scored near 0 against new queries, so no old doc took the top spot.",
         "Re-embedding in place leaves the index in this state until the last doc is done."
       ]
     },
     {
       "type": "body",
       "title": "Top scores / [collapse]",
-      "text": "Here, mixed spaces showed up in the score of each query's best match:",
+      "text": "Here, a fully mismatched index showed up in the score of each query's best match:",
       "visuals": [
         {
           "kind": "bars",
@@ -230,7 +230,7 @@
       ],
       "bullets": [
         "Here, the highest mixed score (0.087) sat below the lowest same-model score (0.247).",
-        "Log the top-1 score per query; a sudden shift after a deploy can point to a model mismatch."
+        "Log the top-1 score per query; a sudden shift after a deploy can point to a full mismatch. A half-migrated index can hide it."
       ]
     },
     {
@@ -250,6 +250,7 @@
         }
       ],
       "bullets": [
+        "Send new, edited and deleted docs to both indexes until you retire the old one.",
         "Cached query vectors came from the old model; clear or re-embed them at the switch."
       ]
     },
