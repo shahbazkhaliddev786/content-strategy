@@ -1,0 +1,326 @@
+{
+  "post": "RAG #34",
+  "module": "RAG vector search",
+  "topic": "Exact vs approximate search",
+  "series": null,
+  "slides": [
+    {
+      "type": "cover",
+      "title": "Exact vs / [approximate]",
+      "hook": "Approximate search is fast because it skips most of your vectors, and it doesn't report what it missed. On 341,918 word vectors, one Faiss default kept 48% of the true top 10.",
+      "inside": [
+        "What exact search costs as you grow",
+        "One setting, five values, measured",
+        "The bad queries a good average hides",
+        "Code to measure your own recall@k"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Exact checks / [every] vector",
+      "text": "Exact search (k-nearest neighbors, kNN) compares the query with each stored vector and keeps the closest k.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Time per query, one thread, word vectors",
+          "max": 40,
+          "rows": [
+            {
+              "label": "10,000",
+              "value": 0.4,
+              "text": "0.4 ms"
+            },
+            {
+              "label": "100,000",
+              "value": 6,
+              "text": "6 ms"
+            },
+            {
+              "label": "341,918",
+              "value": 30,
+              "text": "30 ms",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "The result is the true top k for your metric. The work grows with the corpus.",
+        "At that last rate, 10 million vectors would take about a second per query."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "The test / [setup]",
+      "text": "Real vectors, with words standing in for your chunks.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "What ran",
+          "options": [
+            {
+              "setting": "Index",
+              "tag": "",
+              "output": "341,918 English word vectors from spaCy's en_core_web_lg",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Queries",
+              "tag": "",
+              "output": "1,000 other word vectors, held out at random",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Library",
+              "tag": "",
+              "output": "Faiss 1.16, exact index vs IVF with 1,024 buckets",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Chunk embeddings will give different numbers. Reuse the method and measure your own index."
+    },
+    {
+      "type": "body",
+      "title": "Approximate / [skips] most",
+      "text": "Approximate nearest neighbor (ANN) search organizes the vectors ahead of time, so a query reads a small part of them. One way, called IVF:",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Group the 341,918 vectors into 1,024 buckets",
+            "At query time, find the buckets nearest the query",
+            "Compare the query with the vectors in those buckets only",
+            "Return the 10 closest found"
+          ]
+        }
+      ],
+      "after": "A close vector that sits in an unopened bucket is missed, and the query can still return a full 10 results."
+    },
+    {
+      "type": "body",
+      "title": "Recall@k: / what you [kept]",
+      "text": "Recall@k is the share of the exact top k that the approximate search also returned. Nearest 10 words to \"invoice\":",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Same vectors, two searches",
+          "options": [
+            {
+              "setting": "Exact",
+              "tag": "",
+              "output": "invoices, invoicing, payment, receipt, billing, invoiced, receipts, refund, payments, payable",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "IVF, default nprobe = 1",
+              "tag": "",
+              "output": "receipt, billing, shipment, fee, paperwork, requisition, postal, mailed, confirmation, account",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Only \"receipt\" and \"billing\" are in both lists: 2 of 10, so recall@10 is 0.2. The closest match, \"invoices\", was lost."
+    },
+    {
+      "type": "body",
+      "title": "One knob, / five [settings]",
+      "text": "`nprobe` sets how many buckets a query opens. Faiss starts it at 1.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Recall@10 · share of vectors compared",
+          "max": 1,
+          "rows": [
+            {
+              "label": "nprobe 1",
+              "value": 0.4815,
+              "text": "0.48 · 0.1%",
+              "state": "bad"
+            },
+            {
+              "label": "nprobe 8",
+              "value": 0.7927,
+              "text": "0.79 · 1.0%"
+            },
+            {
+              "label": "nprobe 32",
+              "value": 0.906,
+              "text": "0.91 · 4.0%"
+            },
+            {
+              "label": "nprobe 128",
+              "value": 0.9714,
+              "text": "0.97 · 15.6%"
+            },
+            {
+              "label": "nprobe 1,024",
+              "value": 1.0,
+              "text": "1.00 · 100%"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "At 32, a query took about 1 ms. Exact took about 30 ms.",
+        "From 32 to 128, about four times the work moved recall from 0.91 to 0.97."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Averages hide / [bad] queries",
+      "text": "At `nprobe` 32 the average recall@10 is 0.91. Split by query, the same run looks like this:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "1,000 queries by how many of the true 10 came back",
+          "options": [
+            {
+              "setting": "All 10",
+              "tag": "",
+              "output": "605 queries",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "6 to 9",
+              "tag": "",
+              "output": "351 queries",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "5 or fewer",
+              "tag": "",
+              "output": "44 queries",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Report the low end next to the average. Those 44 queries lost at least half of their true neighbors."
+    },
+    {
+      "type": "body",
+      "title": "Measure yours / with [exact]",
+      "text": "Run a sample of real queries through both searches. Exact search is slow, but you only need it for the sample.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Faiss · xb = your vectors, ann = your IVF index",
+          "code": "exact = {{faiss.IndexFlatIP}}(300)\nexact.add(xb)\n_, true = exact.search(queries, 10)\nann.nprobe = 32\n_, got = ann.search(queries, 10)\n\nrecall = np.mean([\n  len(set(g) & set(t)) / 10\n  for g, t in zip(got, true)])\n# {{0.906}} here"
+        }
+      ],
+      "bullets": [
+        "Use the dimension and metric your index uses.",
+        "Re-run it when the corpus grows or a setting changes."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Same check in / [pgvector]",
+      "text": "Without an index, pgvector scans the whole table and the result is exact. With one, switch index scans off for a single transaction:",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "SQL · the exact side of the comparison",
+          "code": "BEGIN;\nSET LOCAL {{enable_indexscan = off}};\nSELECT id FROM chunks\nORDER BY embedding <=> '[...]'\nLIMIT 10;\nCOMMIT;"
+        }
+      ],
+      "bullets": [
+        "`ivfflat.probes` defaults to 1, same as Faiss.",
+        "`hnsw.ef_search`, for HNSW indexes, is 40."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "What recall / [can't] tell you",
+      "text": "Recall@k compares you with exact search. It says nothing about whether the top chunks answer the question.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "bad",
+              "title": "Low recall@k",
+              "items": [
+                "The index drops close vectors",
+                "Raise the search setting",
+                "Accept more latency"
+              ]
+            },
+            {
+              "state": "neutral",
+              "title": "High recall, bad answers",
+              "items": [
+                "The index does its job",
+                "Check the embedding model",
+                "Check the chunking"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "Test exact search on your eval questions first. If it fails there, tuning the index is unlikely to help."
+    },
+    {
+      "type": "body",
+      "title": "When exact is / [enough]",
+      "text": "Approximate search adds an index to build, tune and monitor. Take it on when latency asks for it.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Stay exact when",
+              "items": [
+                "The scan meets your latency target",
+                "Filters leave few vectors to check",
+                "You're building a recall baseline"
+              ]
+            },
+            {
+              "state": "neutral",
+              "title": "Go approximate when",
+              "items": [
+                "The scan misses the target",
+                "The corpus keeps growing",
+                "You can state a recall floor"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "EDB's pgvector docs say a full scan is often fast enough under 1 million rows."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "Exact (kNN): checks every vector",
+        "Approximate (ANN): checks a small share",
+        "Recall@k: share of the exact top k kept",
+        "Look up your index's default setting",
+        "Measure recall on real queries",
+        "Report the worst queries too",
+        "Raise the setting until you meet your floor"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "IVF opens a few buckets. HNSW takes another route: it links each vector to its near neighbors and walks that graph toward the query."
+    }
+  ]
+}

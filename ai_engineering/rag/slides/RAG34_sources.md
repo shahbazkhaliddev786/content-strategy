@@ -1,0 +1,11 @@
+# RAG #34 (format v3): sources (not posted)
+
+Every example output on the slides is real. `RAG34_verify.py` re-runs each one and checks the slide and caption text against it.
+
+- **Data:** the 342,918 word vectors (300 numbers) in spaCy's `en_core_web_lg` 3.8.0 (explosion/spacy-models GitHub release), L2-normalized, inner product. 1,000 held out as queries with numpy `default_rng(0)`, 341,918 indexed. They stand in for chunk embeddings: Hugging Face and hosted models aren't reachable from the sandbox. Slides and captions say "word vectors".
+- **Faiss 1.16.1** (faiss-cpu, PyPI), one thread, one query at a time. Exact: `IndexFlatIP`. Approximate: `index_factory(300, "IVF1024,Flat", METRIC_INNER_PRODUCT)`, trained on the first 100,000 vectors; `nprobe` defaults to 1 (read from the built index).
+- **Recall@10 / share of vectors compared** (Faiss `indexIVF_stats.ndis`): nprobe 1: 0.4815 / 0.13%; 8: 0.7927 / 1.01%; 32: 0.906 / 4.02%; 128: 0.9714 / 15.6%; 1,024: 1.0 / 100%. At nprobe 32: 605 queries got all 10, 351 got 6 to 9, 44 got 5 or fewer.
+- **Timings** (median per query, vary by run and machine; verify script allows a factor of 2): exact 10,000 about 0.4 ms, 100,000 about 6 ms, 341,918 measured 28 to 40 ms; IVF nprobe 32 about 1 to 1.3 ms. "About a second at 10 million" is a linear extrapolation from the last exact timing, labelled as such on the slide.
+- **"invoice" example:** nearest 10 words, the word itself left out.
+- **pgvector:** pgEdge's copy of the pgvector docs, Monitoring (https://docs.pgedge.com/pgvector/v0-8-5/monitoring/): "Monitor recall by comparing results from approximate search with exact search", with `SET LOCAL enable_indexscan = off; -- use exact search`. EDB, Using pgvector (https://www.enterprisedb.com/docs/pg_extensions/pgvector/using/): "Without an index, pgvector performs exact nearest-neighbor search by scanning the entire table"; `hnsw.ef_search` default 40, `ivfflat.probes` default 1; "For tables with fewer than 1 million rows, a sequential scan is often fast enough". The SQL was not run here.
+- **Recall definition:** The Faiss library (https://arxiv.org/abs/2401.08281), section on accuracy metrics: the fraction of ground-truth nearest neighbors found in the first search results. Some papers use recall@k for "is the single true nearest neighbor in the top k"; the slides define the term as used here.
