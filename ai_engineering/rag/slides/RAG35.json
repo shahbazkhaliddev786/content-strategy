@@ -1,0 +1,355 @@
+{
+  "post": "RAG #35",
+  "module": "RAG vector search",
+  "topic": "HNSW",
+  "series": {
+    "name": "ANN algorithms",
+    "part": 1,
+    "of": 6
+  },
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[HNSW]",
+      "hook": "LIMIT 100 on an HNSW vector index can return 40 rows. The search walks a graph of near neighbors and keeps a short list of candidates, 40 by default in pgvector.",
+      "inside": [
+        "One real walk, layer by layer",
+        "Why a walk stops on the wrong word",
+        "Why LIMIT 100 can return 40 rows",
+        "What the graph costs in memory"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Every vector gets / [links]",
+      "text": "HNSW (Hierarchical Navigable Small World) is a graph. Each vector stores links to some of its near neighbors, and a search moves along those links.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Some of the 60 links stored for \"giraffe\"",
+          "options": [
+            {
+              "setting": "Close",
+              "tag": "",
+              "output": "giraffes, hippo, elephant, cheetah",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Further out",
+              "tag": "",
+              "output": "safari, penguin, unicorn",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "The index holds 341,918 English word vectors from spaCy, standing in for your chunks. Built with Faiss."
+    },
+    {
+      "type": "body",
+      "title": "Each layer up / holds [fewer]",
+      "text": "The graph is stacked in layers. Each vector gets a random top layer, so upper layers stay small.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Vectors present in each layer",
+          "max": 341918,
+          "rows": [
+            {
+              "label": "Layer 4",
+              "value": 1,
+              "text": "1"
+            },
+            {
+              "label": "Layer 3",
+              "value": 14,
+              "text": "14"
+            },
+            {
+              "label": "Layer 2",
+              "value": 329,
+              "text": "329"
+            },
+            {
+              "label": "Layer 1",
+              "value": 10680,
+              "text": "10,680"
+            },
+            {
+              "label": "Layer 0",
+              "value": 341918,
+              "text": "341,918"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Links in the thin upper layers cover long distances.",
+        "Layer 0 holds every vector, with the shortest links."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "How a search / [moves]",
+      "text": "Each comparison is one distance calculation between the query and a stored vector.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Start at the entry point in the top layer",
+            "Compare the query with every vector linked to it",
+            "Move to the closest one and repeat",
+            "When no link is closer, drop down a layer",
+            "In layer 0, return the closest vectors found"
+          ]
+        }
+      ],
+      "after": "The HNSW paper (Malkov and Yashunin) reports search cost that grows with the logarithm of the collection size."
+    },
+    {
+      "type": "body",
+      "title": "One walk to / [giraffe]",
+      "text": "Query: \"zebra\", which isn't in the index. Each layer: hop to the closest linked word until no link is closer, then drop down. The number is cosine similarity.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Layer 4: `3730`, the entry point, -0.03",
+            "Layer 3: `Pacers`, 0.11",
+            "Layer 2: `Memphis`, `favors`, `leash`, 0.24",
+            "Layer 1: `coat`, `goose`, `gorilla`, 0.47",
+            "Layer 0: `elephant`, `giraffe`, 0.75"
+          ]
+        }
+      ],
+      "after": "Following one path took 241 comparisons out of 341,918. Exact search also ranks \"giraffe\" first."
+    },
+    {
+      "type": "body",
+      "title": "A walk can stop / too [early]",
+      "text": "Query: \"truthful\". Following one path, the walk ends on \"insightful\" because none of its 24 links is closer.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Same graph, same query",
+          "options": [
+            {
+              "setting": "One path",
+              "tag": "",
+              "output": "insightful, 0.59",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "Keep 16 candidates",
+              "tag": "",
+              "output": "honest, forthright, trustworthy, sincere … all 10 of the true top 10",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Across 1,000 test queries, one path reached the true nearest word 384 times. So HNSW keeps a list of candidates and explores the best of them."
+    },
+    {
+      "type": "body",
+      "title": "A longer list / finds [more]",
+      "text": "`ef_search` is the length of that candidate list. You set it at query time, with no rebuild.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Recall@10 · comparisons per query",
+          "max": 1,
+          "rows": [
+            {
+              "label": "ef 16",
+              "value": 0.7936,
+              "text": "0.79 · 762",
+              "state": "bad"
+            },
+            {
+              "label": "ef 40",
+              "value": 0.8808,
+              "text": "0.88 · 1,311"
+            },
+            {
+              "label": "ef 64",
+              "value": 0.9075,
+              "text": "0.91 · 1,801"
+            },
+            {
+              "label": "ef 128",
+              "value": 0.9406,
+              "text": "0.94 · 3,008"
+            },
+            {
+              "label": "ef 256",
+              "value": 0.9642,
+              "text": "0.96 · 5,241"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Recall@10 is the share of the true top 10 kept.",
+        "Faiss starts at 16, pgvector at 40."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Same recall, / [fewer] checks",
+      "text": "All three searched the same 341,918 vectors. IVF, the bucket index, opened 32 of 1,024 buckets. HNSW ran at `ef_search` 64.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Vectors compared per query",
+          "max": 341918,
+          "rows": [
+            {
+              "label": "Exact",
+              "value": 341918,
+              "text": "341,918",
+              "state": "bad"
+            },
+            {
+              "label": "IVF",
+              "value": 13752,
+              "text": "13,752"
+            },
+            {
+              "label": "HNSW",
+              "value": 1801,
+              "text": "1,801"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "IVF and HNSW both reached recall@10 of 0.91.",
+        "On one thread: HNSW about 0.5 ms a query, IVF 1 to 2 ms, exact about 30 ms.",
+        "Build time: about 100 seconds for HNSW, 10 for IVF."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "LIMIT 100 gave / [40] rows",
+      "text": "By default, a pgvector HNSW scan returns at most `ef_search` rows, and `ef_search` starts at 40.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "pgvector 0.6.0 · 50,000 rows",
+          "code": "SELECT id FROM chunks\nORDER BY embedding <=> '[...]'\nLIMIT 100;\n-- {{40 rows}}\n\nSET hnsw.ef_search = 100;\n-- same query: {{100 rows}}"
+        }
+      ],
+      "bullets": [
+        "Filters run after the scan. At 40, one matching 10% of rows leaves about 4. `LIMIT 10` gave 1 row here.",
+        "pgvector 0.8.0 added `hnsw.iterative_scan`: keep scanning for matches, up to a limit."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "You pay in / [memory]",
+      "text": "The index keeps each full vector and its links. With Faiss at `M` = 32, the links add about 270 bytes per vector at any dimension.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Link bytes as a share of vector bytes",
+          "max": 0.25,
+          "rows": [
+            {
+              "label": "300 dims",
+              "value": 0.22666666666666666,
+              "text": "23%",
+              "state": "bad"
+            },
+            {
+              "label": "768 dims",
+              "value": 0.08821614583333333,
+              "text": "9%"
+            },
+            {
+              "label": "1,536 dims",
+              "value": 0.044108072916666664,
+              "text": "4%"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "`M` caps the links: up to 32 per vector in each upper layer, twice that in layer 0.",
+        "At 1,536 dims the vectors dominate: about 6.4 GB per million, links included."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "A starting / [config]",
+      "text": "Faiss starts `efSearch` at 16, which gave 0.79 recall@10 in this test. At 64 it gave 0.91.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Faiss · normalized vectors in xb",
+          "code": "index = faiss.IndexHNSWFlat(\n  300, {{32}},  # dimension, M\n  faiss.METRIC_INNER_PRODUCT)\nindex.hnsw.efConstruction = 40  # default\nindex.add(xb)  # no train() step\n\nindex.hnsw.{{efSearch = 64}}\nscores, ids = index.search(q, 10)"
+        }
+      ],
+      "bullets": [
+        "`efConstruction` is fixed at build time. A higher value makes a slower, more careful build.",
+        "This index has no delete: `remove_ids` raises an error."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "When HNSW / [fits]",
+      "text": "If a full scan already meets your latency target, skip the index.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Use it when",
+              "items": [
+                "The index fits in RAM",
+                "You need high recall at low latency",
+                "You want no training step"
+              ]
+            },
+            {
+              "state": "neutral",
+              "title": "Look elsewhere when",
+              "items": [
+                "Memory is the hard limit",
+                "Rows are deleted all day",
+                "Inserts are heavy at large scale"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "EDB's pgvector docs suggest starting with IVFFlat above 2 million rows with frequent inserts or deletes."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "HNSW: a layered graph of near neighbors",
+        "Search: hop closer, then drop a layer",
+        "`ef_search`: candidates kept per query",
+        "`M`: link cap per vector, paid in memory",
+        "pgvector: set `ef_search` ≥ your `LIMIT`",
+        "Use it when the index fits in RAM",
+        "Measure recall@k before you ship"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "HNSW keeps a graph in memory next to your vectors. IVF skips the graph: it groups vectors into buckets and searches the nearest few."
+    }
+  ]
+}
