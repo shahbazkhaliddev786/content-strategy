@@ -1,0 +1,19 @@
+# RAG #36 (format v3): sources (not posted)
+
+Every example output on the slides is real. `RAG36_verify.py` re-runs each one and checks the slide and caption text against it.
+
+- **Data:** same as RAG #34 and #35: 342,918 word vectors (300 numbers) from spaCy `en_core_web_lg` 3.8.0, L2-normalized, inner product; 1,000 held out as queries with numpy `default_rng(0)`, 341,918 indexed. They stand in for chunk embeddings.
+- **Faiss 1.16.1** (faiss-cpu), one thread: `IVF1024,Flat`, `METRIC_INNER_PRODUCT`, trained on `xb[:100_000]` (a random sample, since xb is shuffled). `nprobe` default 1 read from a fresh index. Comparisons: `indexIVF_stats.ndis` (vectors in opened lists; the 1,024 centroid comparisons are extra).
+- **Buckets:** sizes 1 / 295.5 median / 1,724; "giraffe" bucket 439 words. Largest bucket mostly all-caps words ending in a period.
+- **nprobe 32:** 13,752 vectors compared on average (4.0%), 7,117 to 20,541 per query; recall@10 0.906.
+- **Border example:** "unionisation" → nearest "unionization" (0.67), held in the query's 72nd-nearest bucket. nprobe 32: 8 of the true 10; nprobe 128: 10 of 10. True nearest in the nearest bucket 54% of queries, in the nearest 32 buckets 93%.
+- **Training:** `add` before `train` raises `'is_trained' failed`; 500 training points for 1,024 centroids raises an error; 20,000 points prints "WARNING clustering 20000 points to 1024 centroids: please provide at least 39936 training points" (`min_points_per_centroid` = 39).
+- **Skewed training samples** (all 341,918 added each time, nprobe 32): random 100,000: recall@10 0.91, 13,752 compared, largest bucket 1,724; lowercase-only words (first 100,000): 0.90, 23,540, 10,396; capitalized-only words (56,831): 0.86, 29,753, 12,238.
+- **pgvector rule on Faiss:** 342 lists, nprobe 18: recall@10 0.907.
+- **Memory:** serialized index size minus vector bytes: IVF1024 11.6 bytes per vector (8-byte IDs + centroids); HNSW M=32 272 bytes (20,000 vectors). Build: IVF about 10–11 s; HNSW about 100 s (RAG35_sources.md).
+- **Starting config:** random 100,000 sample with `default_rng(0)`, nprobe 32: recall@10 0.91, median 1.3–1.5 ms per query.
+- **pgvector 0.6.0** on PostgreSQL 16 (Ubuntu apt): first 50,000 vectors, `ivfflat (embedding vector_cosine_ops) WITH (lists = 50)`, `ivfflat.probes = 7`, 200 held-out queries vs exact top 10. Recall varies by build (pgvector samples rows for k-means). 18 Dec runs: index created on the empty table, then loaded: 0.56, 0.52, 0.52, 0.51, 0.58, 0.50, 0.47; loaded then indexed: 0.89, 0.91, 0.915, 0.892, 0.882, 0.924 (+ verify run). Index created on 1,000 random rows then loaded: 0.90 (one run). `REINDEX` after the load: 0.89.
+- **pgvector docs, 0.8.3** (https://access.crunchydata.com/documentation/pgvector/0.8.3/pdf/pgvector.pdf): "Three keys to achieving good recall are: 1. Create the index after the table has some data 2. Choose an appropriate number of lists - a good place to start is rows / 1000 for up to 1M rows and sqrt(rows) for over 1M rows 3. When querying, specify an appropriate number of probes ... a good place to start is sqrt(lists)"; probes "1 by default"; IVFFlat "has faster build times and uses less memory than HNSW, but has lower query performance (in terms of speed-recall tradeoff)"; build phases include "performing k-means" and "assigning tuples".
+- **EDB, Using pgvector** (https://www.enterprisedb.com/docs/pg_extensions/pgvector/using/): "Build the IVFFlat index after inserting data. Building on an empty or sparsely populated table results in poor cluster quality and lower recall."; "Static data, or periodic REINDEX is acceptable: Start with IVFFlat."
+- **Supabase IVFFlat** (https://supabase.com/docs/guides/ai/vector-indexes/ivf-indexes): "Build an IVFFlat index only after the table has enough data."
+- **Faiss indexes wiki** (https://github.com/facebookresearch/faiss/wiki/Faiss-indexes): "The feature space is partitioned into nlist cells"; nprobe "is specified at query time".

@@ -1,0 +1,310 @@
+{
+  "post": "RAG #36",
+  "module": "RAG vector search",
+  "topic": "IVF",
+  "series": {
+    "name": "ANN algorithms",
+    "part": 2,
+    "of": 6
+  },
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[IVF]",
+      "hook": "pgvector's IVF index learns its buckets once, from the rows in the table at CREATE INDEX. Built on an empty table and then loaded with 50,000 rows, it reached recall@10 of about 0.5; built after the load, about 0.9.",
+      "inside": [
+        "How buckets are built and searched",
+        "Why a close match gets missed",
+        "What a skewed training sample costs",
+        "What an index built on an empty table costs"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Vectors sorted / into [buckets]",
+      "text": "IVF (inverted file index) groups your vectors with k-means before any query arrives.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Train: k-means on a sample learns 1,024 centroids",
+            "Add: each vector joins the bucket of its nearest centroid",
+            "Each bucket keeps a list of its vectors"
+          ]
+        }
+      ],
+      "after": "The bucket holding \"giraffe\" has 439 words, among them elephants, walrus, otter and toucan. 341,918 spaCy word vectors, indexed in Faiss."
+    },
+    {
+      "type": "body",
+      "title": "A query opens / the [nearest]",
+      "text": "At query time, IVF reads a few buckets and skips the rest.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Compare the query with all 1,024 centroids",
+            "Open the `nprobe` nearest buckets",
+            "Compare the query with every vector inside them",
+            "Return the 10 closest found"
+          ]
+        }
+      ],
+      "after": "At `nprobe` 32, a query compared 13,752 vectors on average, 4% of the index."
+    },
+    {
+      "type": "body",
+      "title": "Neighbors across / a [border]",
+      "text": "Query: \"unionisation\". Its closest word, \"unionization\" (0.67), sits in the query's 72nd-nearest bucket.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Top 10 from the same IVF index",
+          "options": [
+            {
+              "setting": "nprobe 32",
+              "tag": "8 of 10",
+              "output": "casualisation, unionizing, unionise … no unionization, no unionised",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "nprobe 128",
+              "tag": "10 of 10",
+              "output": "unionization, unionised, casualisation, unionizing …",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Across 1,000 queries, the true nearest word sat in the query's nearest bucket 54% of the time, and in the nearest 32 buckets 93%."
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Buckets come / in [uneven] sizes",
+      "text": "k-means doesn't balance the buckets. Sizes across the 1,024 here:",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Vectors per bucket",
+          "max": 1724,
+          "rows": [
+            {
+              "label": "Smallest",
+              "value": 1,
+              "text": "1"
+            },
+            {
+              "label": "Median",
+              "value": 295.5,
+              "text": "296"
+            },
+            {
+              "label": "Largest",
+              "value": 1724,
+              "text": "1,724",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "At `nprobe` 32, one query compared 7,117 vectors and another 20,541.",
+        "The largest bucket is all-caps words ending in a period, like \"SERVICE.\" and \"PHYSICS.\""
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Training comes / [first]",
+      "text": "An IVF index has a `train()` step. Faiss refuses to add vectors before it.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Faiss 1.16.1",
+          "code": "ivf = faiss.index_factory(\n  300, \"IVF1024,Flat\",\n  faiss.METRIC_INNER_PRODUCT)\nivf.add(xb)  # {{'is_trained' failed}}\n\nivf.train(xb[:20000])\n# {{WARNING clustering 20000 points\n# to 1024 centroids: please provide\n# at least 39936 training points}}"
+        }
+      ],
+      "bullets": [
+        "Faiss asks for 39 training vectors per bucket.",
+        "Fewer training vectors than buckets raises an error."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "A skewed sample / costs [speed]",
+      "text": "Same 341,918 vectors added each time. Only the training sample changed. `nprobe` 32:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Recall@10 · vectors compared per query",
+          "options": [
+            {
+              "setting": "Random sample",
+              "tag": "",
+              "output": "0.91 · 13,752",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Lowercase words only",
+              "tag": "",
+              "output": "0.90 · 23,540",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Capitalized words only",
+              "tag": "",
+              "output": "0.86 · 29,753",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "With the capitalized-only sample, data unlike it piled into a few buckets: the largest grew from 1,724 vectors to 12,238."
+    },
+    {
+      "type": "body",
+      "title": "Empty table, / [weak] index",
+      "text": "pgvector runs k-means on a sample of the rows present at `CREATE INDEX`, so an empty table gives it nothing to learn from. Rows added later join the existing lists.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "pgvector 0.6.0 · 50,000 rows · lists 50, probes 7 · 7 builds each",
+          "options": [
+            {
+              "setting": "Index, then load",
+              "tag": "",
+              "output": "recall@10 0.47 to 0.58",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "Load, then index",
+              "tag": "",
+              "output": "recall@10 0.88 to 0.92",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "pgvector's docs: \"Create the index after the table has some data.\"",
+        "`REINDEX` after the load brought it back to about 0.9."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Where to start / [lists]",
+      "text": "pgvector's docs suggest `lists` = rows / 1000 up to 1M rows, sqrt(rows) above that, and `probes` = sqrt(lists).",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "SQL · 50,000 rows",
+          "code": "CREATE INDEX ON chunks\nUSING ivfflat\n  (embedding vector_cosine_ops)\nWITH ({{lists = 50}});\n\nSET ivfflat.probes = {{7}};  -- default 1"
+        }
+      ],
+      "bullets": [
+        "On the 341,918 vectors in Faiss, that rule gave 342 lists and 18 probes: recall@10 0.91.",
+        "Measure recall on your own queries before you settle."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "IVF is light / on [memory]",
+      "text": "IVF stores each full vector plus an 8-byte ID, and the centroids.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Index bytes per vector beyond the vector itself",
+          "max": 280,
+          "rows": [
+            {
+              "label": "IVF 1,024",
+              "value": 11.6,
+              "text": "12"
+            },
+            {
+              "label": "HNSW, M 32",
+              "value": 272,
+              "text": "272",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Build: about 11 seconds here, against about 100 for HNSW.",
+        "pgvector's docs: IVFFlat builds faster and uses less memory than HNSW, with a worse speed-recall trade-off."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "A starting / [config]",
+      "text": "Train on a random sample of the data you will search.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Faiss · normalized vectors in xb · rng = np.random.default_rng(0)",
+          "code": "ivf = faiss.index_factory(\n  300, \"IVF1024,Flat\",\n  faiss.METRIC_INNER_PRODUCT)\nsample = xb[rng.choice(len(xb),\n  100_000, replace=False)]\nivf.{{train(sample)}}\nivf.add(xb)\nivf.{{nprobe = 32}}  # default 1\nscores, ids = ivf.search(q, 10)"
+        }
+      ],
+      "after": "This config gave recall@10 0.91 at about 1.5 ms a query on one thread."
+    },
+    {
+      "type": "body",
+      "title": "When IVF / [fits]",
+      "text": "If a full scan meets your latency target, skip the index.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Use it when",
+              "items": [
+                "Memory or build time is tight",
+                "Data is loaded before indexing",
+                "You can rebuild as data shifts"
+              ]
+            },
+            {
+              "state": "neutral",
+              "title": "Look elsewhere when",
+              "items": [
+                "Data keeps arriving and REINDEX isn't an option",
+                "New data looks unlike the old",
+                "You need top recall per millisecond"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "EDB's pgvector guide: static data, or a periodic REINDEX you can accept, means start with IVFFlat."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "IVF: k-means buckets, search the nearest few",
+        "`nprobe` / `probes`: buckets opened per query",
+        "Low `nprobe` can miss close matches near a border",
+        "Train on a random sample of your data",
+        "pgvector: create the index after loading",
+        "Rebuild when new data looks different",
+        "Measure recall@k on real queries"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "IVF keeps every full vector in its buckets. Product Quantization shrinks each one to a few bytes, and the two are often paired as IVF-PQ."
+    }
+  ]
+}
