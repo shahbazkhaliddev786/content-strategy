@@ -27,8 +27,8 @@
         {
           "kind": "steps",
           "steps": [
-            "Train: k-means on a sample learns 1,024 centroids",
-            "Add: each vector joins the bucket of its nearest centroid",
+            "Train: k-means on a sample learns 1,024 centroids",
+            "Add: each vector joins the bucket of its nearest centroid",
             "Each bucket keeps a list of its vectors"
           ]
         }
@@ -38,12 +38,12 @@
     {
       "type": "body",
       "title": "A query opens / the [nearest]",
-      "text": "At query time, IVF reads a few buckets and skips the rest.",
+      "text": "At query time, IVF reads a few buckets and skips the rest.",
       "visuals": [
         {
           "kind": "steps",
           "steps": [
-            "Compare the query with all 1,024 centroids",
+            "Compare the query with all 1,024 centroids",
             "Open the `nprobe` nearest buckets",
             "Compare the query with every vector inside them",
             "Return the 10 closest found"
@@ -202,7 +202,7 @@
       "type": "body",
       "instagram": false,
       "title": "Where to start / [lists]",
-      "text": "pgvector's docs suggest `lists` = rows / 1000 up to 1M rows, sqrt(rows) above that, and `probes` = sqrt(lists).",
+      "text": "pgvector's docs suggest `lists` = rows / 1000 up to 1M rows, sqrt(rows) above that, and `probes` = sqrt(lists).",
       "visuals": [
         {
           "kind": "code",
@@ -218,7 +218,7 @@
     {
       "type": "body",
       "title": "IVF is light / on [memory]",
-      "text": "IVF stores each full vector plus an 8-byte ID, and the centroids.",
+      "text": "IVF stores each full vector plus an 8-byte ID, and the centroids.",
       "visuals": [
         {
           "kind": "bars",
@@ -240,7 +240,7 @@
         }
       ],
       "bullets": [
-        "Build: about 11 seconds here, against about 100 for HNSW.",
+        "Build: about 11 seconds here, against about 100 for HNSW.",
         "pgvector's docs: IVFFlat builds faster and uses less memory than HNSW, with a worse speed-recall trade-off."
       ]
     },
@@ -295,7 +295,7 @@
       "rows": [
         "IVF: k-means buckets, search the nearest few",
         "`nprobe` / `probes`: buckets opened per query",
-        "Low `nprobe` can miss close matches near a border",
+        "Low `nprobe` can miss close matches near a border",
         "Train on a random sample of your data",
         "pgvector: create the index after loading",
         "Rebuild when new data looks different",
