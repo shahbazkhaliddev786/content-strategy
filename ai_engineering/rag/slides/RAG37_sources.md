@@ -1,0 +1,16 @@
+# RAG #37 (format v3): sources
+
+Every example output on the slides is real. `RAG37_verify.py` re-runs each one and checks the slide and caption text against it.
+
+- **Data:** same as RAG #34–36: 342,918 word vectors (300 numbers) from spaCy `en_core_web_lg` 3.8.0, L2-normalized, inner product; 1,000 held out as queries with numpy `default_rng(0)`, 341,918 indexed. They stand in for chunk embeddings.
+- **Faiss 1.16.1** (faiss-cpu), one thread. Every PQ and IVF-PQ index trained on `xb[:100_000]` (a random sample, since xb is shuffled), `METRIC_INNER_PRODUCT`.
+- **PQ30:** `M` 30, `dsub` 10, `ksub` 256, `code_size` 30. "giraffe" code starts 163, 255, 140, 142, 62, 24, 168, 109. Codebooks 307,200 bytes in total.
+- **Scan timings (20 Dec):** PQ30 over all 341,918 codes, k = 100: 5.4 ms a query (verify run: 5.6 ms); `IndexFlatIP`: 30 ms a query (verify run: 36 ms). Checked within a factor of 2.
+- **Bytes:** floats 1,200 per vector (about 410 MB for 341,918); PQ30 30 bytes (about 10 MB). 768 × 4 = 3,072 bytes; PQ96 = 96 bytes (arithmetic).
+- **"explicitly":** exact top 10 = implicitly, interpreted, explicit, expressly, unambiguously, implied, imply, implicit, invoked, context. PQ30 top 10 = implicitly, clearly, exceptions, therefore, essentially, necessarily, context, specifically, interpreted, similarly (3 of the true 10). Re-scoring PQ30's top 100 with full vectors: 9 of 10 ("explicit" ranked outside PQ's top 100).
+- **Recall@10, PQ30, 1,000 queries:** top 10 as is 0.472; re-score top 20 / 50 / 100: 0.618 / 0.760 / 0.843.
+- **`M` sweep** (recall@10 · share of true top 10 inside PQ's top 100): PQ15 0.25 · 0.56; PQ30 0.47 · 0.84; PQ60 0.68 · 0.98; PQ100 0.82 · 1.00. Build times 34 / 62 / 121 / 198 s.
+- **Errors:** `index_factory(300, "PQ32")` raises `'!(d % M == 0)' failed: The dimension of the vector (d) should be a multiple of the number of subquantizers (M)`. Training PQ30 on 2,000 vectors prints "WARNING clustering 2000 points to 256 centroids: please provide at least 9984 training points" (39 per centroid).
+- **IVF-PQ:** `IVF1024,PQ30`, `by_residual` True by default, `nprobe` default 1. At nprobe 32: recall@10 0.491 as is; top 100 re-scored with full vectors 0.835; median 0.39 ms a query including the re-score (full vectors in RAM); 13,752 codes compared per query on average (the same IVF1024 quantizer as RAG #36). Serialized index 42.5 bytes per vector (codes, 8-byte IDs, centroids, codebooks). Build 72 s.
+- **Paper:** H. Jégou, M. Douze, C. Schmid, "Product quantization for nearest neighbor search", IEEE Transactions on Pattern Analysis and Machine Intelligence 33(1), 2011. Introduces PQ, asymmetric distance computation and the inverted-file variant (IVFADC) that Faiss's IVF-PQ follows.
+- **Review:** 1st rubric review: revise (cover hook said "341,918 word vectors kept 47%" when recall was measured over 1,000 queries, and echoed RAG #34's "kept 48% of the true top 10"; "IVF picks, / PQ shrinks" title, lead and cheat-sheet row were mirrored two-part lines). Fixed, plus optional fixes: slide 7 title, teaser "tend to hash", captions "most of them back", "median" on slide 9, "with the full vectors in RAM" on slide 10, shorter citation line. 2nd review: pass; its optional fixes were not applied.

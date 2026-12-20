@@ -1,0 +1,315 @@
+{
+  "post": "RAG #37",
+  "module": "RAG vector search",
+  "topic": "Product Quantization",
+  "series": {
+    "name": "ANN algorithms",
+    "part": 3,
+    "of": 6
+  },
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Product] / quantization",
+      "hook": "At 30 bytes a vector instead of 1,200, PQ's top 10 held 47% of the true top 10 across 1,000 queries. Re-scoring its top 100 with the full vectors raised that to 84%.",
+      "inside": [
+        "How a vector becomes 30 bytes",
+        "Why the compressed top 10 drifts",
+        "Over-fetch, then re-score",
+        "IVF-PQ: buckets plus codes"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Split, then / [encode]",
+      "text": "Product Quantization (PQ) swaps each slice of a vector for the ID of a learned centroid.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Split each 300-number vector into 30 slices of 10",
+            "Train: k-means learns 256 centroids for each slice position",
+            "Encode: each slice keeps only its nearest centroid's ID, 1 byte",
+            "30 IDs make a 30-byte code"
+          ]
+        }
+      ],
+      "after": "\"giraffe\" became 163, 255, 140, 142, 62, 24, 168, 109 … 30 bytes in all. 341,918 spaCy word vectors, indexed in Faiss."
+    },
+    {
+      "type": "body",
+      "title": "Scores from / a [table]",
+      "text": "PQ scores a query against the codes without rebuilding any vector.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Split the query into the same 30 slices",
+            "Score each slice against its 256 centroids: a 30 × 256 table",
+            "A stored vector's score is the sum of 30 table lookups"
+          ]
+        }
+      ],
+      "after": "Scanning all 341,918 codes took 5.4 ms a query on one thread; scanning the full vectors took 30 ms."
+    },
+    {
+      "type": "body",
+      "title": "Bytes per / [vector]",
+      "text": "With 8-bit codes, a PQ code takes one byte per slice.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Bytes per stored vector",
+          "max": 1200,
+          "rows": [
+            {
+              "label": "Full float32",
+              "value": 1200,
+              "text": "1,200",
+              "state": "bad"
+            },
+            {
+              "label": "PQ60",
+              "value": 60,
+              "text": "60"
+            },
+            {
+              "label": "PQ30",
+              "value": 30,
+              "text": "30"
+            },
+            {
+              "label": "PQ15",
+              "value": 15,
+              "text": "15"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "341,918 vectors: about 410 MB as floats, about 10 MB as PQ30 codes.",
+        "A 768-number embedding takes 3,072 bytes; PQ96 stores it in 96."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "The top 10 / [drifts]",
+      "text": "Query: \"explicitly\". PQ ranks by approximate scores, so close calls get reordered.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Top 10 for the same query",
+          "options": [
+            {
+              "setting": "Full vectors",
+              "tag": "exact",
+              "output": "implicitly, interpreted, explicit, expressly, unambiguously …",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "PQ30 codes",
+              "tag": "3 of 10",
+              "output": "implicitly, clearly, exceptions, therefore, essentially …",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Across 1,000 queries, the PQ30 top 10 held 47% of the true top 10."
+    },
+    {
+      "type": "body",
+      "title": "Over-fetch, / then [re-score]",
+      "text": "Take more candidates from PQ, then re-score them with the full vectors and keep the best 10.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Recall@10 over 1,000 queries · PQ30",
+          "max": 1,
+          "rows": [
+            {
+              "label": "Top 10 as is",
+              "value": 0.4721,
+              "text": "0.47",
+              "state": "bad"
+            },
+            {
+              "label": "Re-score 20",
+              "value": 0.6184,
+              "text": "0.62"
+            },
+            {
+              "label": "Re-score 50",
+              "value": 0.7601,
+              "text": "0.76"
+            },
+            {
+              "label": "Re-score 100",
+              "value": 0.8426,
+              "text": "0.84"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "For \"explicitly\", re-scoring the top 100 returned 9 of the true 10.",
+        "The full vectors can sit on disk or in your database; each query reads 100 of them."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Recall per / [byte]",
+      "text": "`M` sets the number of slices, and so the bytes per vector. Same 341,918 vectors, same 100,000 training vectors:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Recall@10 · true top 10 found in PQ's top 100",
+          "options": [
+            {
+              "setting": "PQ15 · 15 bytes",
+              "tag": "",
+              "output": "0.25 · 0.56",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "PQ30 · 30 bytes",
+              "tag": "",
+              "output": "0.47 · 0.84",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "PQ60 · 60 bytes",
+              "tag": "",
+              "output": "0.68 · 0.98",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "PQ100 · 100 bytes",
+              "tag": "",
+              "output": "0.82 · 1.00",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "With re-scoring, PQ60 reached 0.98 at 5% of the float size."
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "`M` must / [divide]",
+      "text": "Each slice needs the same length, so the vector size must be a multiple of `M`.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Faiss 1.16.1 · 300-number vectors",
+          "code": "faiss.index_factory(300, \"PQ32\")\n# {{'!(d % M == 0)' failed}}\n\npq = faiss.index_factory(300, \"PQ30\")\npq.train(xb[:2000])\n# WARNING clustering 2000 points\n# to 256 centroids: please provide\n# {{at least 9984 training points}}"
+        }
+      ],
+      "bullets": [
+        "8-bit codes mean 256 centroids per slice, and Faiss asks for 39 training vectors per centroid.",
+        "For 768 numbers, `M` of 48, 64, 96 or 192 divides evenly."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Codes inside / [buckets]",
+      "text": "IVF-PQ stores PQ codes inside IVF buckets, so each query opens a few buckets and scans 30-byte codes.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Faiss IVF1024,PQ30 · nprobe 32 · 1,000 queries",
+          "options": [
+            {
+              "setting": "Top 10 as is",
+              "tag": "",
+              "output": "recall@10 0.49",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "Top 100, re-scored",
+              "tag": "",
+              "output": "recall@10 0.84 · median 0.39 ms a query",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "43 bytes per vector with IDs and centroids, against 1,200 for the floats.",
+        "Faiss codes each vector's offset from its bucket centroid (`by_residual`, on by default)."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "A starting / [config]",
+      "text": "Train on a random sample of the data you will search, and keep the full vectors outside the index.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Faiss · normalized vectors in xb · one query q",
+          "code": "ix = faiss.index_factory(\n  300, \"IVF1024,PQ30\",\n  faiss.METRIC_INNER_PRODUCT)\nix.train(xb[:100_000])  # shuffled\nix.add(xb)\nix.{{nprobe = 32}}  # default 1\n_, ids = ix.search(q[None], {{100}})\nc = ids[0]\ntop10 = c[np.argsort(-(xb[c] @ q))[:10]]"
+        }
+      ],
+      "after": "This config gave recall@10 0.84 at a median 0.39 ms a query on one thread, with the full vectors in RAM."
+    },
+    {
+      "type": "body",
+      "title": "When PQ / [fits]",
+      "text": "If the full vectors fit in memory and meet your latency target, skip compression.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Use it when",
+              "items": [
+                "The float vectors don't fit in RAM",
+                "You can re-score from disk or a database",
+                "You have enough data to train codebooks"
+              ]
+            },
+            {
+              "state": "neutral",
+              "title": "Look elsewhere when",
+              "items": [
+                "The corpus is small enough to scan",
+                "You need high recall with no re-scoring step",
+                "New data looks unlike the training sample"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "Method: Jégou, Douze and Schmid, \"Product quantization for nearest neighbor search\" (2011)."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "PQ: slices → centroid IDs, 1 byte each",
+        "`M` slices = `M` bytes per vector (8-bit codes)",
+        "Vector size must be a multiple of `M`",
+        "Compressed top 10 drifts: over-fetch 100",
+        "Re-score candidates with full vectors",
+        "IVF-PQ: PQ codes inside IVF buckets",
+        "Measure recall@k on real queries"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "PQ learns its codebooks from your data. LSH skips training: random hyperplanes tend to hash similar vectors into the same bucket."
+    }
+  ]
+}
