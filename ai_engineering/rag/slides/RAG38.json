@@ -1,0 +1,359 @@
+{
+  "post": "RAG #38",
+  "module": "RAG vector search",
+  "topic": "Locality-sensitive hashing (LSH)",
+  "series": {
+    "name": "ANN algorithms",
+    "part": 4,
+    "of": 6
+  },
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[LSH]",
+      "hook": "In a 16-table test, locality-sensitive hashing found 96% of true neighbors above 0.9 cosine similarity and 16% of those between 0.5 and 0.6. Its random planes need no training.",
+      "inside": [
+        "How random planes make a bucket code",
+        "Why one table misses neighbors",
+        "LSH next to IVF at similar work",
+        "Where LSH fits: deduping chunks"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Sides become / [bits]",
+      "text": "Locality-sensitive hashing (LSH) makes similar vectors more likely to share a hash than dissimilar ones. For cosine similarity, the hash comes from random planes.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Draw 12 random planes through the origin",
+            "Write 1 or 0 for the vector's side of each plane",
+            "Those 12 bits are its code, one of 4,096 buckets",
+            "Hash the query too, and score only its bucket"
+          ]
+        }
+      ],
+      "after": "The planes are random, so there is no training step and new vectors just get hashed in."
+    },
+    {
+      "type": "body",
+      "title": "One bit off, / new [bucket]",
+      "text": "\"Monday\" and \"Tuesday\" have cosine similarity 0.90. Their codes in the first table differ in one bit, so they sit in different buckets.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "12-bit codes from table 1",
+          "options": [
+            {
+              "setting": "Monday",
+              "tag": "",
+              "output": "101110001100",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Tuesday",
+              "tag": "1 bit off",
+              "output": "101010001100",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "invoice",
+              "tag": "6 bits off",
+              "output": "111000010101",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "With 16 tables, each with its own planes, the two words shared a bucket in 2 of them.",
+        "A pair counts as found if it shares a bucket in any table."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "All 12 bits / must [match]",
+      "text": "One random plane puts two vectors on the same side with probability 1 − angle/180°. A shared bucket needs that 12 times in a row.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Chance of the same 12-bit code in one table",
+          "max": 1,
+          "rows": [
+            {
+              "label": "Cosine 0.95",
+              "value": 0.278,
+              "text": "28%"
+            },
+            {
+              "label": "Cosine 0.90",
+              "value": 0.156,
+              "text": "16%"
+            },
+            {
+              "label": "Cosine 0.80",
+              "value": 0.064,
+              "text": "6%"
+            },
+            {
+              "label": "Cosine 0.50",
+              "value": 0.0077,
+              "text": "0.8%",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "More bits mean smaller buckets and more missed neighbors.",
+        "The formula is from Moses Charikar's 2002 paper on similarity estimation."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "More tables, / more [recall]",
+      "text": "Each table draws its own planes. The query collects candidates from its bucket in every table, then scores them with the full vectors.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Recall@10 over 1,000 queries · 12 bits",
+          "max": 1,
+          "rows": [
+            {
+              "label": "1 table",
+              "value": 0.0231,
+              "text": "0.02",
+              "state": "bad"
+            },
+            {
+              "label": "4 tables",
+              "value": 0.085,
+              "text": "0.09"
+            },
+            {
+              "label": "8 tables",
+              "value": 0.1533,
+              "text": "0.15"
+            },
+            {
+              "label": "16 tables",
+              "value": 0.268,
+              "text": "0.27"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Test data: 341,918 spaCy word vectors standing in for chunk embeddings.",
+        "Each table stores another ID per vector, so 16 tables hold 5.5 million IDs."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Close pairs / get [found]",
+      "text": "Split the true top-10 neighbors by how similar they are to the query, and the 0.27 average comes apart.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Share of true neighbors found · 16 tables",
+          "max": 1,
+          "rows": [
+            {
+              "label": "Above 0.9",
+              "value": 0.959,
+              "text": "96%"
+            },
+            {
+              "label": "0.8 to 0.9",
+              "value": 0.752,
+              "text": "75%"
+            },
+            {
+              "label": "0.7 to 0.8",
+              "value": 0.491,
+              "text": "49%"
+            },
+            {
+              "label": "0.6 to 0.7",
+              "value": 0.302,
+              "text": "30%"
+            },
+            {
+              "label": "0.5 to 0.6",
+              "value": 0.165,
+              "text": "16%",
+              "state": "bad"
+            },
+            {
+              "label": "Below 0.5",
+              "value": 0.095,
+              "text": "9%",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "after": "58% of the true neighbors in this test scored below 0.6. Check where your own top 10 sits before you pick LSH."
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Probe the / [next] buckets",
+      "text": "A vector close to a plane could easily have landed on the other side. Multi-probe LSH also opens the buckets you get by flipping the query's least certain bits.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Recall@10 · vectors compared per query",
+          "options": [
+            {
+              "setting": "16 tables, 1 bucket each",
+              "tag": "",
+              "output": "0.27 · 4,610",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "4 tables, 5 buckets each",
+              "tag": "",
+              "output": "0.25 · 4,260",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "A quarter of the tables gave close to the same recall. The method is from Lv et al., \"Multi-Probe LSH\" (VLDB 2007)."
+    },
+    {
+      "type": "body",
+      "title": "Similar work, / [lower] recall",
+      "text": "IVF learns its buckets from your data with k-means. On the same vectors, that made each comparison count for more.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Recall@10 · vectors compared per query",
+          "options": [
+            {
+              "setting": "LSH · 16 tables, 12 bits",
+              "tag": "",
+              "output": "0.27 · 4,610",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "IVF1024 · nprobe 8",
+              "tag": "",
+              "output": "0.79 · 4,487",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "The IVF count includes its 1,024 centroids. LSH also computes 192 plane dot products per query.",
+        "More tables or shorter codes raise LSH recall, and each query compares more vectors."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Faiss `LSH` / [scans] all",
+      "text": "`IndexLSH` in Faiss has no hash tables. It stores one binary code per vector and compares the query's code with every one.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Faiss 1.16.1 · normalized vectors in xb, q",
+          "code": "ix = faiss.{{IndexLSH}}(300, 256)  # 256 bits\nix.add(xb)       # no train() call\nD, I = ix.search(q, 100)\n# D: bits that differ (Hamming)\n\nisinstance(ix, faiss.{{IndexFlatCodes}})\n# True"
+        }
+      ],
+      "bullets": [
+        "32 bytes per vector instead of 1,200. Recall@10: 0.38.",
+        "Re-scoring its top 100 with the full vectors gave 0.69."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Dedupe chunks / with [MinHash]",
+      "text": "Near-copies are the case LSH handles well. MinHash LSH applies the same bucket idea to overlapping text, before you pay to embed it.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "datasketch 2.0.0 · minhash() hashes 5-character pieces",
+          "code": "lsh = MinHashLSH({{threshold=0.8}},\n                 num_perm=128)\nlsh.insert(\"v1\", minhash(v1))\nlsh.insert(\"sso\", minhash(sso))\nlsh.query(minhash(v2))\n# {{['v1']}}"
+        }
+      ],
+      "bullets": [
+        "v1 and v2 are the same API key help text, except \"24 hours\" became \"48 hours\".",
+        "They share 92% of their pieces. Decide which version is current before you drop one."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Hash tables / in [NumPy]",
+      "text": "The index is random planes, dictionaries and your vectors. Import `numpy` as `np`, and `defaultdict` from `collections`.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Normalized vectors in xb · one query q",
+          "code": "L, B = {{16, 12}}   # tables, bits\nrng = np.random.default_rng(0)\nH = rng.normal(size=(L, B, 300))\nw = 1 << np.arange(B)\ntabs = [defaultdict(list) for _ in H]\nfor t, h in zip(tabs, H):\n  for i, k in enumerate((xb @ h.T > 0) @ w):\n    t[k].append(i)\n\nc = list({i for t, h in zip(tabs, H)\n          for i in t.get((h @ q > 0) @ w, [])})\ntop = sorted(c, key=lambda i: -(xb[i] @ q))[:10]"
+        }
+      ],
+      "after": "A higher `L` raises recall, while a higher `B` shrinks the buckets and cuts comparisons."
+    },
+    {
+      "type": "body",
+      "title": "When LSH / [fits]",
+      "text": "For top-k search over dense embeddings, start with HNSW or IVF. LSH earns its place on narrower jobs.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Use it when",
+              "items": [
+                "You want near-duplicates above a high threshold",
+                "You check a stream of new chunks for copies",
+                "You compare sets or text overlap (MinHash)"
+              ]
+            },
+            {
+              "state": "neutral",
+              "title": "Look elsewhere when",
+              "items": [
+                "Good matches have moderate similarity",
+                "Memory is tight and you need many tables",
+                "Your vector database already ships HNSW or IVF"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "Whichever you pick, measure recall@10 against an exact search on your own queries."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "LSH: random planes → bits → bucket code",
+        "No training; new vectors just get hashed",
+        "More bits: smaller buckets, more misses",
+        "More tables: higher recall, more memory",
+        "Multi-probe: fewer tables, similar recall",
+        "Faiss `IndexLSH` scans every code",
+        "Best fit: near-duplicates, MinHash dedup"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "LSH ignores your data when it draws its planes. ScaNN learns its compression to stay accurate on the vectors most likely to rank high."
+    }
+  ]
+}
