@@ -1,0 +1,315 @@
+{
+  "post": "RAG #39",
+  "module": "RAG vector search",
+  "topic": "ScaNN (anisotropic quantization)",
+  "series": {
+    "name": "ANN algorithms",
+    "part": 5,
+    "of": 6
+  },
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[ScaNN]",
+      "hook": "With its anisotropic option on, ScaNN's codes carry 28% more squared error to keep top scores accurate. On 341,918 word vectors, error on true top-10 scores fell from 0.050 to 0.015.",
+      "inside": [
+        "How ScaNN scores in three stages",
+        "Why it accepts more total error",
+        "The default that turns it off",
+        "When re-scoring hides the gain"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Three stages, / one [index]",
+      "text": "ScaNN (Scalable Nearest Neighbors) is Google's open-source vector search library. A query goes through buckets, codes and re-scoring.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Split the vectors into 1,000 buckets with k-means (`tree`)",
+            "Pick the query's nearest 50 buckets",
+            "Score their vectors with compressed codes (`score_ah`)",
+            "Re-score the best 100 with full vectors (`reorder`)"
+          ]
+        }
+      ],
+      "after": "Steps 1, 2 and 4 match IVF and PQ re-scoring. Step 3 is where ScaNN differs: how its codes are trained."
+    },
+    {
+      "type": "body",
+      "title": "Errors that / [matter]",
+      "text": "Compressing a vector leaves an error. Split it into a part along the vector (parallel) and a part across it (orthogonal).",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "A query close to the vector points the same way",
+            "Its score error comes mostly from the parallel part",
+            "Those queries are the ones that put the vector in a top 10"
+          ]
+        }
+      ],
+      "bullets": [
+        "Plain quantization weighs both parts the same.",
+        "ScaNN's anisotropic loss penalizes the parallel part more for pairs scoring above a threshold (0.2 here)."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Where the / error [goes]",
+      "text": "Same 75-byte codes, two training losses. Vectors are normalized, so 1.0 is a vector's full length.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Mean error per vector · 341,918 vectors",
+          "options": [
+            {
+              "setting": "Plain (default)",
+              "tag": "",
+              "output": "squared 0.095 · shift −0.094",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "Anisotropic 0.2",
+              "tag": "",
+              "output": "squared 0.122 · shift −0.006",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "On average, plain codes pull a vector about 9% toward zero along its own direction, so close matches score too low.",
+        "Anisotropic codes carry 28% more squared error, almost all of it orthogonal."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Top scores / stay [true]",
+      "text": "Compare the code-based score with the exact score for each query, on its true top 10 and on 10 random vectors.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Mean score error · 1,000 queries",
+          "max": 0.06,
+          "rows": [
+            {
+              "label": "Top 10 · plain",
+              "value": 0.0499,
+              "text": "0.050",
+              "state": "bad"
+            },
+            {
+              "label": "Top 10 · aniso",
+              "value": 0.0151,
+              "text": "0.015"
+            },
+            {
+              "label": "Random · plain",
+              "value": 0.015,
+              "text": "0.015"
+            },
+            {
+              "label": "Random · aniso",
+              "value": 0.0251,
+              "text": "0.025"
+            }
+          ]
+        }
+      ],
+      "after": "It gives up accuracy on low scores, which rarely reach a top 10, for accuracy on high ones."
+    },
+    {
+      "type": "body",
+      "title": "Off by / [default]",
+      "text": "In scann 1.4.2, `score_ah` sets `anisotropic_quantization_threshold` to NaN unless you pass it. NaN trains plain codes.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "scann 1.4.2 · normalized vectors in xb",
+          "code": "b = scann.scann_ops_pybind.builder(\n      xb, 10, \"dot_product\")\nb.score_ah(2)   # threshold: nan\n\n# or, to turn it on:\nb.score_ah(2,\n  {{anisotropic_quantization_threshold=0.2}})"
+        }
+      ],
+      "bullets": [
+        "Codes only, no re-scoring: recall@10 rose from 0.72 to 0.75.",
+        "`score_ah(2)` means 2 dimensions per block, 16 centers each: 4 bits per block, 75 bytes for 300 numbers."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Fewer bits, / bigger [gain]",
+      "text": "Recall@10 from the codes alone, no buckets and no re-scoring, over 1,000 queries.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Plain → anisotropic 0.2",
+          "options": [
+            {
+              "setting": "75 bytes · 2 dims per block",
+              "tag": "",
+              "output": "0.72 → 0.75",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "15 bytes · 10 dims per block",
+              "tag": "",
+              "output": "0.25 → 0.29",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Faiss PQ at the same 75 bytes (150 × 4 bits) reached 0.72.",
+        "The gain on this data is a few points. Test it on your own embeddings."
+      ]
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "Buckets set / the [ceiling]",
+      "text": "`num_leaves_to_search` sets how many of the 1,000 buckets get scored. Re-scoring 100 candidates in each run.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Recall@10 · buckets searched",
+          "max": 1,
+          "rows": [
+            {
+              "label": "10 buckets",
+              "value": 0.7562,
+              "text": "0.76",
+              "state": "bad"
+            },
+            {
+              "label": "50 buckets",
+              "value": 0.9018,
+              "text": "0.90"
+            },
+            {
+              "label": "100 buckets",
+              "value": 0.9412,
+              "text": "0.94"
+            },
+            {
+              "label": "All 1,000",
+              "value": 0.9968,
+              "text": "0.997"
+            }
+          ]
+        }
+      ],
+      "after": "A true neighbor in an unsearched bucket is lost before the codes or re-scoring see it. Over 3 builds, 10 buckets ranged 0.75 to 0.76."
+    },
+    {
+      "type": "body",
+      "title": "Re-scoring / [hides] the gain",
+      "text": "Searching 50 buckets, the shortlist size mattered more than the threshold. Values from one build of 3.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Recall@10 · 50 of 1,000 buckets",
+          "options": [
+            {
+              "setting": "Re-score 10 · plain",
+              "tag": "",
+              "output": "0.72",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "Re-score 10 · aniso",
+              "tag": "",
+              "output": "0.73",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Re-score 100 · plain",
+              "tag": "",
+              "output": "0.90",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Re-score 100 · aniso",
+              "tag": "",
+              "output": "0.90",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "In all 3 builds the threshold added about 0.01 at a 10-item re-score. At 100 the two swapped order."
+    },
+    {
+      "type": "body",
+      "instagram": false,
+      "title": "The full / [config]",
+      "text": "`pip install scann` (Linux wheels). The values are the ones measured on these slides.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "scann 1.4.2 · normalized xb, queries Q",
+          "code": "s = (scann.scann_ops_pybind\n  .builder(xb, 10, \"dot_product\")\n  .tree(num_leaves=1000,\n        {{num_leaves_to_search=50}},\n        training_sample_size=100000)\n  .score_ah(2,\n    {{anisotropic_quantization_threshold=0.2}})\n  .reorder({{100}})\n  .build())\nI, D = s.search_batched(Q)"
+        }
+      ],
+      "after": "Recall@10 on the 1,000 test queries: 0.90. Both search settings can also be passed per call."
+    },
+    {
+      "type": "body",
+      "title": "Where ScaNN / [fits]",
+      "text": "ScaNN targets dot-product search on large sets. Google Cloud's AlloyDB also offers a ScaNN index.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Use it when",
+              "items": [
+                "Memory forces compressed codes",
+                "You can re-score only a short list",
+                "You search by dot product at scale"
+              ]
+            },
+            {
+              "state": "neutral",
+              "title": "Look elsewhere when",
+              "items": [
+                "Your vector database already ships HNSW or IVF-PQ",
+                "Exact search meets your latency",
+                "You re-score a long shortlist anyway"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "Whichever you pick, measure recall@10 against an exact search on your own queries."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "ScaNN: buckets → codes → re-score",
+        "Anisotropic loss: keep high scores accurate",
+        "Anisotropic codes add error across the vector, less along it",
+        "`score_ah` threshold defaults to NaN (off)",
+        "Pass any threshold (0.2 here) to turn it on",
+        "Buckets searched set the recall ceiling",
+        "Long re-score lists shrink the gain"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Graphs, buckets, codes, hashes and ScaNN are now covered. Next, all five side by side on recall at a given latency."
+    }
+  ]
+}
