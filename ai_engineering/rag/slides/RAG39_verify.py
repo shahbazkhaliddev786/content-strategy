@@ -127,7 +127,8 @@ s, t = find("Re-scoring"); out = [o["output"] for o in s["visuals"][0]["options"
 got = [pipe[("nan", 50, 10)], pipe[("0.2", 50, 10)], pipe[("nan", 50, 100)], pipe[("0.2", 50, 100)]]
 check("re-score variants (within 0.008)", all(abs(float(o) - g) <= 0.008 for o, g in zip(out, got)))
 check("re-score 10: aniso above plain", got[1] > got[0])
-check("re-score 100: difference under 0.005", abs(got[3] - got[2]) < 0.005)
+# tree k-means init varies between builds; 23 Dec run saw 0.897 vs 0.904, so the slide claims only that both round to 0.90
+check("re-score 100: both round to 0.90, difference under 0.01", f2(got[2]) == f2(got[3]) == "0.90" and abs(got[3] - got[2]) < 0.01)
 
 s, t = find("The full")
 check("config recall 0.90 (build defaults)", abs(pipe["default"] - 0.90) <= 0.008 and "0.90" in t)

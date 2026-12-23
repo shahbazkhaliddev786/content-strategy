@@ -1,4 +1,4 @@
-Status: draft (two rubric reviews returned revise on 22 Dec; second review's fixes applied; needs a fresh review)
+Status: draft (22 Dec reviews returned revise; 23 Dec: 1st review revise, fixes applied, 2nd review passed; posted 23 Dec)
 
 ## LinkedIn
 
@@ -8,9 +8,9 @@ On 341,918 spaCy word vectors with 75-byte codes, ScaNN's anisotropic quantizati
 
 The cause is in the codes. On average, plain codes pull a vector about 9% toward zero along its own direction, so close matches score too low. The anisotropic loss, from Google Research's ScaNN work, weighs that parallel error more for high-scoring pairs.
 
-Before you rely on it:
+Two things to check in your own setup:
 → In scann 1.4.2, score_ah sets anisotropic_quantization_threshold to NaN unless you pass one. NaN trains plain codes.
-→ Searching 50 buckets and re-scoring 100 candidates with full vectors, recall@10 was 0.90 with either setting. The gain shows when you re-score a short list or keep only codes.
+→ Searching 50 buckets and re-scoring 100 candidates with full vectors, recall@10 was 0.90 with either setting. The gain was small: +0.01 recall@10 with a 10-item re-score, +0.03 with codes only.
 
 The slides also cover bucket search, a full config and where ScaNN fits.
 
@@ -28,9 +28,9 @@ On 341,918 spaCy word vectors with 75-byte codes, ScaNN's anisotropic quantizati
 
 The cause is in the codes. On average, plain codes pull a vector about 9% toward zero along its own direction, so close matches score too low. The anisotropic loss, from Google Research's ScaNN work, weighs that parallel error more for high-scoring pairs.
 
-Before you rely on it:
+Two things to check in your own setup:
 → In scann 1.4.2, score_ah sets anisotropic_quantization_threshold to NaN unless you pass one. NaN trains plain codes.
-→ Searching 50 buckets and re-scoring 100 candidates with full vectors, recall@10 was 0.90 with either setting. The gain shows when you re-score a short list or keep only codes.
+→ Searching 50 buckets and re-scoring 100 candidates with full vectors, recall@10 was 0.90 with either setting. The gain was small: +0.01 recall@10 with a 10-item re-score, +0.03 with codes only.
 
 The slides show the three stages, the error split and where ScaNN fits.
 

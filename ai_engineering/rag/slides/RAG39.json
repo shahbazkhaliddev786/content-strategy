@@ -39,7 +39,7 @@
     {
       "type": "body",
       "title": "Errors that / [matter]",
-      "text": "Compressing a vector leaves an error. Split it into a part along the vector (parallel) and a part across it (orthogonal).",
+      "text": "Compressing a vector leaves an error. Split it into a part along the vector (parallel) and a part across it (orthogonal).",
       "visuals": [
         {
           "kind": "steps",
@@ -52,13 +52,13 @@
       ],
       "bullets": [
         "Plain quantization weighs both parts the same.",
-        "ScaNN's anisotropic loss penalizes the parallel part more for pairs scoring above a threshold (0.2 here)."
+        "ScaNN's anisotropic loss weights each vector's error as if only queries scoring above a threshold (0.2 here) mattered. For those, the parallel part dominates."
       ]
     },
     {
       "type": "body",
       "title": "Where the / error [goes]",
-      "text": "Same 75-byte codes, two training losses. Vectors are normalized, so 1.0 is a vector's full length.",
+      "text": "Same 75-byte codes, two training losses. Vectors are normalized, so 1.0 is a vector's full length. Shift: the mean change along the vector's own direction.",
       "visuals": [
         {
           "kind": "variants",
@@ -120,7 +120,7 @@
           ]
         }
       ],
-      "after": "It gives up accuracy on low scores, which rarely reach a top 10, for accuracy on high ones."
+      "after": "Random-pair error rose from 0.015 to 0.025. Those low scores rarely reach a top 10."
     },
     {
       "type": "body",
@@ -174,7 +174,7 @@
       "type": "body",
       "instagram": false,
       "title": "Buckets set / the [ceiling]",
-      "text": "`num_leaves_to_search` sets how many of the 1,000 buckets get scored. Re-scoring 100 candidates in each run.",
+      "text": "`num_leaves_to_search` sets how many of the 1,000 buckets get scored. Each run re-scores 100 candidates.",
       "visuals": [
         {
           "kind": "bars",
@@ -247,7 +247,7 @@
           ]
         }
       ],
-      "after": "In all 3 builds the threshold added about 0.01 at a 10-item re-score. At 100 the two swapped order."
+      "after": "In all 3 builds the threshold added about 0.01 at a 10-item re-score. At a 100-item re-score, neither setting led in all 3 builds."
     },
     {
       "type": "body",
@@ -275,7 +275,7 @@
               "state": "good",
               "title": "Use it when",
               "items": [
-                "Memory forces compressed codes",
+                "Memory forces compressed codes for most of the scan",
                 "You can re-score only a short list",
                 "You search by dot product at scale"
               ]
@@ -300,9 +300,9 @@
       "rows": [
         "ScaNN: buckets → codes → re-score",
         "Anisotropic loss: keep high scores accurate",
-        "Anisotropic codes add error across the vector, less along it",
+        "Anisotropic codes move error from along the vector to across it",
         "`score_ah` threshold defaults to NaN (off)",
-        "Pass any threshold (0.2 here) to turn it on",
+        "Pass a threshold to turn it on (0.2 here)",
         "Buckets searched set the recall ceiling",
         "Long re-score lists shrink the gain"
       ]
