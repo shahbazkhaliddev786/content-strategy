@@ -1,0 +1,17 @@
+# RAG #40 (format v3): sources
+
+Every example output on the slides is real. `RAG40_verify.py` re-runs each one and checks the slide and caption text against it.
+
+- **Data:** same as RAG #34–39: 342,918 word vectors (300 numbers) from spaCy `en_core_web_lg` 3.8.0, L2-normalized; 1,000 held out as queries with numpy `default_rng(0)`, 341,918 indexed. They stand in for chunk embeddings. Dot product = cosine.
+- **Libraries:** Faiss (`faiss-cpu`) 1.16.1, `scann` 1.4.2 from pip, Python 3.13, Linux, 2-core cloud VM. Everything on one thread (`faiss.omp_set_num_threads(1)`, `set_n_training_threads(1)`, `set_num_threads(1)`).
+- **Timing:** all 1,000 queries as one batch; ms per query = total / 1,000. Re-scoring time (top 100 with full vectors, NumPy) is included for IVF-PQ and LSH. Timings vary by machine; verify checks them within a factor of 2 and checks the order.
+- **Settings and results (24 Dec run, bench in the scratchpad):**
+  - Full scan `IndexFlatIP`: 2.80 ms, recall 1.00, 1,200 bytes a vector.
+  - HNSW `IndexHNSWFlat(300, 32)`, efConstruction 40 (default), `efSearch` 16/32/64/128 → recall 0.794/0.863/0.908/0.941 at 0.16/0.26/0.42/0.68 ms. Build 109 s. 1,472 bytes a vector.
+  - IVF `IVF1024,Flat`, trained on xb[:100000]: nprobe 8/16/32/64 → 0.793/0.856/0.906/0.944 at 0.39/0.77/1.56/3.11 ms. Build 11 s (train 8 s). 1,212 bytes a vector.
+  - IVF-PQ `IVF1024,PQ30`, top 100 re-scored: nprobe 16/32/64 → codes-only 0.482/0.491/0.494, re-scored 0.804/0.835/0.852; nprobe 64 search 0.79 ms + re-score 0.03 ms. Build 97 s. 42.5 bytes a vector (codes 30 + ID 8 + centroids and codebooks).
+  - LSH `IndexLSH(300, 1024)` (random rotation, no threshold training), top 100 re-scored: codes-only 0.626, re-scored 0.940, 2.48 + 0.05 ms. 512 bits: 0.512 / 0.849, 1.28 ms. Build 4.5 s. 131.6 bytes a vector.
+  - ScaNN `tree(1000 leaves, 50 searched, sample 100000)`, `score_ah(2, anisotropic_quantization_threshold=0.2)`, `reorder(100)`: leaves 10/25/50/100 → 0.753/0.839/0.896/0.940 at 0.08/0.14/0.22/0.38 ms. Build 38 s. Serialized files: dataset.npy 410,301,728 bytes (full vectors for re-scoring), hashed_dataset.npy 51,287,828, partitioner 2,419,912, datapoint_to_token 1,367,800, codebook 34,052 → 1,361 bytes a vector. Tree init is random, so recall moves about ±0.005 between builds (see RAG39_sources.md).
+- **Updates:** Faiss `IndexHNSWFlat.remove_ids` raises "remove_ids not implemented for this type of index" (run). IVF `remove_ids` returned 2 for 2 IDs (run). ScaNN `ScannSearcher` has `upsert`, `delete`, `rebalance`; the `rebalance` source comment reads "currently, this performs a full retrain based on the initial config" (read with `inspect`).
+- **Quote:** Faiss wiki, "Indexing 1M vectors" (https://github.com/facebookresearch/faiss/wiki/Indexing-1M-vectors, stored revision d5d3f943): "If memory is a concern, then compressed vectors can be used (with `IndexIVFPQ`)". Read through the page-fetch agent on 24 Dec.
+- **Review, 24 Dec:** 1st review revise ("same recall" when recall ran 0.85–0.94; "43 bytes" next to re-scoring without the full vectors; unclear IVF-PQ bucket count). Fixed, with optional fixes (cheat sheet wording, codebooks only for IVF-PQ and ScaNN, "IVF-PQ" naming, "main setting", LSH tied to its 4 s build). 2nd review revise (Facebook line implied 43 bytes alone reached ~0.9; tweet 3 ScaNN re-score wording; slide 4 needed a note that IVF-PQ and LSH figures exclude full vectors). Fixed, with optional fixes ("tuned toward 0.9", "another store"). Not posted 24 Dec; needs a fresh review.

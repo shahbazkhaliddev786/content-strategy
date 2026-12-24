@@ -1,0 +1,364 @@
+{
+  "post": "RAG #40",
+  "module": "RAG vector search",
+  "topic": "Choosing an ANN index",
+  "series": {
+    "name": "ANN algorithms",
+    "part": 6,
+    "of": 6
+  },
+  "slides": [
+    {
+      "type": "cover",
+      "title": "Which ANN / index, [when]?",
+      "hook": "Five ANN indexes tuned to recall@10 near 0.9 took 0.22 to 2.5 ms a query. Memory split them: 43 bytes a vector in the IVF-PQ index, about 1,470 in HNSW.",
+      "inside": [
+        "All five tuned toward 0.9 recall",
+        "Bytes per vector, measured",
+        "Build time and updates",
+        "A decision rule to start from"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "One [yardstick] / for all five",
+      "text": "Same 341,918 word vectors (300 numbers each, standing in for chunk embeddings), same 1,000 held-out queries, Faiss 1.16.1 and scann 1.4.2.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Get the true top 10 for each query with a full scan",
+            "Tune each index's main setting until recall@10 nears 0.9",
+            "Time all 1,000 queries as one batch on one CPU thread",
+            "Divide the saved index size by the number of vectors"
+          ]
+        }
+      ],
+      "after": "Recall@10: the share of the true top 10 an index returns."
+    },
+    {
+      "type": "body",
+      "title": "Time per query / near [0.9] recall",
+      "text": "Each index at the setting that brought recall@10 close to 0.9. Milliseconds per query:",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "ms per query · recall@10 in brackets",
+          "max": 3,
+          "rows": [
+            {
+              "label": "ScaNN",
+              "value": 0.22,
+              "text": "0.22 (0.90)"
+            },
+            {
+              "label": "HNSW",
+              "value": 0.42,
+              "text": "0.42 (0.91)"
+            },
+            {
+              "label": "IVF-PQ",
+              "value": 0.82,
+              "text": "0.82 (0.85)"
+            },
+            {
+              "label": "IVF",
+              "value": 1.56,
+              "text": "1.56 (0.91)"
+            },
+            {
+              "label": "LSH",
+              "value": 2.53,
+              "text": "2.53 (0.94)",
+              "state": "bad"
+            },
+            {
+              "label": "Full scan",
+              "value": 2.8,
+              "text": "2.80 (1.00)"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "ScaNN 50 of 1,000 buckets; HNSW `ef_search` 64; IVF 32 and IVF-PQ 64 of 1,024 buckets; LSH 1,024 bits.",
+        "IVF-PQ stopped at 0.85 and LSH reached 0.94, so compare those two with care."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Bytes per / [vector]",
+      "text": "Saved index size divided by 341,918. A full vector is 1,200 bytes: 300 numbers at 4 bytes each.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Bytes per vector in the index",
+          "max": 1500,
+          "rows": [
+            {
+              "label": "IVF-PQ",
+              "value": 43,
+              "text": "43"
+            },
+            {
+              "label": "LSH",
+              "value": 132,
+              "text": "132"
+            },
+            {
+              "label": "Full scan",
+              "value": 1200,
+              "text": "1,200"
+            },
+            {
+              "label": "IVF",
+              "value": 1212,
+              "text": "1,212"
+            },
+            {
+              "label": "ScaNN",
+              "value": 1361,
+              "text": "1,361",
+              "state": "bad"
+            },
+            {
+              "label": "HNSW",
+              "value": 1472,
+              "text": "1,472",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "HNSW keeps each full vector plus about 270 bytes of graph links.",
+        "ScaNN keeps the full vectors for re-scoring next to its codes.",
+        "IVF-PQ and LSH leave out the full vectors they re-score with."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Re-scoring needs / the [originals]",
+      "text": "Codes give a rough top 100. Re-scoring those 100 with the full vectors brings back much of the true order.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Recall@10 · 1,000 queries",
+          "max": 1,
+          "rows": [
+            {
+              "label": "IVF-PQ codes",
+              "value": 0.49,
+              "text": "0.49",
+              "state": "bad"
+            },
+            {
+              "label": "+ re-score 100",
+              "value": 0.85,
+              "text": "0.85"
+            },
+            {
+              "label": "LSH codes",
+              "value": 0.63,
+              "text": "0.63",
+              "state": "bad"
+            },
+            {
+              "label": "+ re-score 100",
+              "value": 0.94,
+              "text": "0.94"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "The 43 and 132 bytes leave out those full vectors. Keep them on disk or in another store.",
+        "Faiss `IndexLSH` compares the query with every code, so it ran close to a full scan."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Build time / and [training]",
+      "text": "Seconds to build over 341,918 vectors, one CPU thread. Trained indexes learned from 100,000.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Build time in seconds",
+          "max": 120,
+          "rows": [
+            {
+              "label": "LSH",
+              "value": 4,
+              "text": "4"
+            },
+            {
+              "label": "IVF",
+              "value": 11,
+              "text": "11"
+            },
+            {
+              "label": "ScaNN",
+              "value": 38,
+              "text": "38"
+            },
+            {
+              "label": "IVF-PQ",
+              "value": 97,
+              "text": "97"
+            },
+            {
+              "label": "HNSW",
+              "value": 109,
+              "text": "109",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "IVF learns buckets with k-means; IVF-PQ and ScaNN also learn codebooks. All keep them, so train on a random sample of your data.",
+        "HNSW and LSH have no training step; LSH draws random planes."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Adding and / [deleting]",
+      "text": "Every index here accepts new vectors after it is built. Deletes and drift differ.",
+      "visuals": [
+        {
+          "kind": "cascade",
+          "steps": [
+            {
+              "code": "HNSW",
+              "label": "Adds",
+              "note": "Faiss `IndexHNSWFlat` raises \"remove_ids not implemented\""
+            },
+            {
+              "code": "IVF / IVF-PQ",
+              "label": "Adds",
+              "note": "`remove_ids` works; buckets and codebooks stay fixed"
+            },
+            {
+              "code": "LSH",
+              "label": "Adds",
+              "note": "New vectors just get hashed; nothing to retrain"
+            },
+            {
+              "code": "ScaNN",
+              "label": "Upserts",
+              "note": "`delete` works; `rebalance` runs a full retrain"
+            }
+          ]
+        }
+      ],
+      "after": "If new data drifts from the training sample, retrain IVF, IVF-PQ and ScaNN."
+    },
+    {
+      "type": "body",
+      "title": "Run it on / [your] vectors",
+      "instagram": false,
+      "text": "The numbers here come from word vectors. Your chunk embeddings and target scale can rank these indexes differently.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Recall@10 against a full scan",
+          "code": "exact = faiss.IndexFlatIP(d)\nexact.add(xb)\n_, true = exact.search(xq, 10)\n_, got = index.search(xq, 10)\nrecall = np.mean([len(set(g) & set(t)) / 10\n  for g, t in zip(got, true)])"
+        }
+      ],
+      "bullets": [
+        "Use real queries from your logs, held out from the index.",
+        "Measure at your target row count; build time and memory grow with it."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Start from / [HNSW]",
+      "text": "HNSW gave high recall at low latency here, with the largest index.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Your limit → where to start",
+          "options": [
+            {
+              "setting": "Index fits in RAM",
+              "tag": "",
+              "output": "HNSW, raise `ef_search` for recall",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Many rebuilds or deletes",
+              "tag": "",
+              "output": "IVF: 11 s build, `remove_ids` works",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "RAM is the limit",
+              "tag": "",
+              "output": "IVF-PQ: 43 bytes a vector, full vectors in another store",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Near-duplicate checks",
+              "tag": "",
+              "output": "LSH: no training, 4 s build",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Faiss wiki: \"If memory is a concern, then compressed vectors can be used (with IndexIVFPQ)\"."
+    },
+    {
+      "type": "body",
+      "title": "Where ScaNN / [fits]",
+      "instagram": false,
+      "text": "ScaNN was fastest in this test. It needs its own library and keeps full vectors for re-scoring.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Use it when",
+              "items": [
+                "Dot-product search on large sets",
+                "You can run `scann` (Linux wheels)",
+                "Full vectors fit next to the codes"
+              ]
+            },
+            {
+              "state": "bad",
+              "title": "Move on when",
+              "items": [
+                "Your database offers only HNSW or IVF",
+                "RAM is too small for the full vectors",
+                "You need Faiss or pgvector tooling"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "cheatsheet",
+      "title": "Decision [rule]",
+      "rows": [
+        "Compare every index at the same recall@10",
+        "Fits in RAM: HNSW, tune `ef_search`",
+        "Fast rebuilds and deletes: IVF",
+        "RAM is the limit: IVF-PQ, re-score 100",
+        "Re-scoring needs the full vectors somewhere",
+        "Near-duplicates: LSH, no training",
+        "Benchmark on your vectors at your scale"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Every number here came from one setting per index. Next: which knobs are fixed at build time and which change per query."
+    }
+  ]
+}
