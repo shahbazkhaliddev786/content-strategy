@@ -131,9 +131,9 @@
         }
       ],
       "bullets": [
-        "HNSW keeps each full vector plus about 270 bytes of graph links.",
-        "ScaNN keeps the full vectors for re-scoring next to its codes.",
-        "IVF-PQ and LSH leave out the full vectors they re-score with."
+        "HNSW keeps each full vector plus about 270 bytes of\u00a0graph links.",
+        "ScaNN keeps the full vectors for re-scoring next to its\u00a0codes.",
+        "IVF-PQ and LSH leave out the full vectors they re-score\u00a0with."
       ]
     },
     {

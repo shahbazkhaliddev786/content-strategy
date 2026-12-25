@@ -1,4 +1,4 @@
-Status: draft (24 Dec: 1st review revise, fixes applied; 2nd review revise, fixes applied; not posted 24 Dec, needs a fresh review)
+Status: draft (24 Dec: two revise verdicts, fixes applied; 25 Dec: fresh review passed, optional fixes applied to the Facebook caption and a tweet count label)
 
 ## LinkedIn
 
@@ -47,7 +47,7 @@ Tomorrow: the knobs, build-time vs. query-time tuning
 ## Facebook
 
 For choosing an ANN index: start from HNSW if the index fits in RAM, and move to IVF-PQ with re-scoring when memory is the limit.
-On 341,918 vectors at recall@10 near 0.9, the IVF-PQ index used 43 bytes a vector (full vectors kept elsewhere for re-scoring) and HNSW about 1,470.
+On 341,918 vectors, the IVF-PQ index used 43 bytes a vector at recall@10 of 0.85 (full vectors kept elsewhere for re-scoring), and HNSW about 1,470 at 0.91.
 
 If you moved off HNSW, what pushed you: memory, build time or deletes?
 
@@ -71,7 +71,7 @@ Full scan 2.80
 
 Faiss IndexLSH compares the query with every code, so it ran close to a full scan.
 
-Tweet 3 (225 chars):
+Tweet 3 (221 chars):
 IVF-PQ, LSH and ScaNN re-score a top 100 with the full vectors. IVF-PQ codes alone gave recall@10 of 0.49; with re-scoring, 0.85.
 
 The 43 bytes a vector leave out those full vectors. Keep them on disk or in another store.
