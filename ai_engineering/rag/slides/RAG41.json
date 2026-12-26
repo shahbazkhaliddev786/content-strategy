@@ -1,0 +1,337 @@
+{
+  "post": "RAG #41",
+  "module": "RAG vector search",
+  "topic": "Tuning the index",
+  "series": null,
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Tuning] the / index",
+      "hook": "Of HNSW's three main settings, only ef_search changes without a rebuild. On one graph it moved recall@10 from 0.79 to 0.98; a graph built with M=8 topped out at 0.86 by ef_search 512.",
+      "inside": [
+        "Which knobs need a rebuild",
+        "ef_search: recall vs. time, measured",
+        "M and ef_construction: recall ceiling vs. build time",
+        "A tuning order to copy"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Build-time vs. / [query-time]",
+      "text": "HNSW has three main settings. Two are baked into the graph when you build it; one is read on every search.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "The three HNSW knobs",
+          "options": [
+            {
+              "setting": "M",
+              "tag": "build",
+              "output": "Links per vector in the graph",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "ef_construction",
+              "tag": "build",
+              "output": "Candidates kept while inserting each vector",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "ef_search",
+              "tag": "query",
+              "output": "Candidates kept while walking the graph per query",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Changing M or ef_construction means a full rebuild.",
+        "Faiss defaults: `efConstruction` 40, `efSearch` 16; you pass M when you create the index."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "The test / [setup]",
+      "instagram": false,
+      "text": "Same data as the earlier posts in this module: 341,918 word vectors (300 numbers each) standing in for chunk embeddings. Faiss 1.16.1.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Hold out 1,000 vectors as queries",
+            "Get each query's true top 10 with a full scan",
+            "Build four graphs (two CPU threads)",
+            "Search all 1,000 queries in one batch on one thread, at ef_search 16 to 512"
+          ]
+        }
+      ],
+      "after": "Recall@10: the share of the true top 10 that comes back."
+    },
+    {
+      "type": "body",
+      "title": "ef_search: the / [query] knob",
+      "text": "One graph (M=32, ef_construction 40). Only ef_search changes between rows.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Recall@10 · ms per query",
+          "max": 1,
+          "rows": [
+            {
+              "label": "16",
+              "value": 0.79,
+              "text": "0.79 · 0.11 ms",
+              "state": "bad"
+            },
+            {
+              "label": "32",
+              "value": 0.86,
+              "text": "0.86 · 0.18 ms"
+            },
+            {
+              "label": "64",
+              "value": 0.91,
+              "text": "0.91 · 0.30 ms"
+            },
+            {
+              "label": "128",
+              "value": 0.94,
+              "text": "0.94 · 0.52 ms"
+            },
+            {
+              "label": "256",
+              "value": 0.96,
+              "text": "0.96 · 0.98 ms"
+            },
+            {
+              "label": "512",
+              "value": 0.98,
+              "text": "0.98 · 1.80 ms"
+            }
+          ],
+          "lines": [
+            {
+              "value": 0.9,
+              "label": "0.9"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Each doubling added 60–90% to the time; recall gains shrank from +0.07 to +0.02.",
+        "The Faiss default of 16 gave 0.79 on this graph."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Set it per / [request]",
+      "text": "ef_search is read at search time, so one index can serve a fast path and a careful path.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Faiss: per call",
+          "code": "p = faiss.SearchParametersHNSW(\n    {{efSearch=128}})\nD, I = index.search(xq, 10, params=p)"
+        },
+        {
+          "kind": "code",
+          "label": "pgvector: per transaction",
+          "code": "BEGIN;\n{{SET LOCAL hnsw.ef_search = 100;}}\nSELECT id FROM items\n  ORDER BY embedding <=> $1 LIMIT 10;\nCOMMIT;"
+        }
+      ],
+      "bullets": [
+        "pgvector: `hnsw.ef_search` is 40 by default. With iterative scans off (the default), it caps the rows a query returns."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "M sets the / [ceiling]",
+      "text": "Three graphs at ef_construction 40, searched at ef_search 512, the highest setting tested.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Recall@10 at ef_search 512 · ms per query",
+          "max": 1,
+          "rows": [
+            {
+              "label": "M=8",
+              "value": 0.86,
+              "text": "0.86 · 0.94 ms",
+              "state": "bad"
+            },
+            {
+              "label": "M=16",
+              "value": 0.94,
+              "text": "0.94 · 1.18 ms"
+            },
+            {
+              "label": "M=32",
+              "value": 0.98,
+              "text": "0.98 · 1.80 ms"
+            }
+          ],
+          "lines": [
+            {
+              "value": 0.9,
+              "label": "0.9"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Fewer links mean fewer paths to the true neighbors. M=8 adds 81 bytes a vector; M=32 adds 272.",
+        "Raising ef_search on the M=8 graph from 64 to 512 took recall from 0.71 to 0.86."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "M costs / [memory]",
+      "instagram": false,
+      "text": "Saved index size divided by 341,918. The vectors alone take 1,200 bytes each.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Bytes per vector · build seconds (two threads)",
+          "max": 1500,
+          "rows": [
+            {
+              "label": "Vectors only",
+              "value": 1200,
+              "text": "1,200"
+            },
+            {
+              "label": "M=8",
+              "value": 1281,
+              "text": "1,281 · 15 s"
+            },
+            {
+              "label": "M=16",
+              "value": 1344,
+              "text": "1,344 · 19 s"
+            },
+            {
+              "label": "M=32",
+              "value": 1472,
+              "text": "1,472 · 33 s",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Faiss gives each vector 2×M link slots on the bottom layer, 4 bytes each.",
+        "The graph added 81, 144 and 272 bytes a vector."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "ef_construction / buys [recall]",
+      "text": "Two graphs at M=16, searched at ef_search 64. Only ef_construction differs.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "M=16 · ef_search 64",
+          "options": [
+            {
+              "setting": "ef_construction 40",
+              "tag": "19 s build",
+              "output": "Recall@10 0.82 · 1,344 bytes a vector",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "ef_construction 200",
+              "tag": "99 s build",
+              "output": "Recall@10 0.91 · 1,344 bytes a vector",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Same memory, about 5× the build time.",
+        "It matched the M=32 graph (0.91 at ef_search 64) with 128 fewer bytes a vector."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Cheapest way / to [0.9]",
+      "text": "For each graph, the lowest ef_search tested that reached recall@10 of 0.9, and its time per query.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Graph → ef_search needed",
+          "options": [
+            {
+              "setting": "M=8, ef_c 40",
+              "tag": "",
+              "output": "Not reached by 512 (0.86)",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "M=16, ef_c 40",
+              "tag": "",
+              "output": "256 · 0.60 ms",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "M=32, ef_c 40",
+              "tag": "",
+              "output": "64 · 0.30 ms",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "M=16, ef_c 200",
+              "tag": "",
+              "output": "64 · 0.23 ms",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "A better graph lets each query stop sooner."
+    },
+    {
+      "type": "body",
+      "title": "A tuning / [order]",
+      "text": "Settle the build knobs once, then tune the query knob on real queries.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Pick M from your memory budget",
+            "Raise ef_construction as far as build time allows",
+            "Sweep ef_search on held-out queries until recall@k meets your target",
+            "Rebuild only if that ef_search is too slow"
+          ]
+        }
+      ],
+      "after": "Use real queries from your logs; word vectors can rank these settings differently than your chunk embeddings."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Cheat] sheet",
+      "rows": [
+        "Build time: M and ef_construction (needs a rebuild)",
+        "Query time: ef_search (per request, no rebuild)",
+        "M: more links, more memory, higher recall ceiling",
+        "ef_construction: better graph, same memory, slower build",
+        "Sweep ef_search on held-out queries to your target",
+        "pgvector: keep ef_search at or above your LIMIT",
+        "Rebuild when the ef_search you need is too slow"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "pgvector, Qdrant, Weaviate and Milvus all expose these knobs. Next: choosing the database around them, by filtering, updates and operations before raw QPS."
+    }
+  ]
+}
