@@ -83,7 +83,7 @@ check("hook/caption 0.79 -> 0.98", close(0.79, rc_[0]) and close(0.98, rc_[-1]) 
 check("caption times 0.11 / 0.30 / 1.80 ms", all(x in CAP for x in ["0.11 ms", "0.30 ms", "1.80 ms"]))
 
 # slide 6: ceiling at ef 512
-s, t = find("M sets"); rw = s["visuals"][0]["rows"]
+s, t = find("M shifts"); rw = s["visuals"][0]["rows"]
 for row, M in zip(rw, [8, 16, 32]):
     rc, ms = R[(M, 40)][512]; v, m = re.match(r"([\d.]+) · ([\d.]+) ms", row["text"]).groups()
     check(f"M={M} at 512: {v} vs {rc:.4f}, {m} ms vs {ms:.2f}", close(float(v), rc) and near2(float(m), ms))
