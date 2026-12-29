@@ -1,0 +1,308 @@
+{
+  "post": "RAG #42",
+  "module": "RAG vector search",
+  "topic": "Choosing a vector database",
+  "series": null,
+  "slides": [
+    {
+      "type": "cover",
+      "title": "Choosing a / [vector] DB",
+      "hook": "Choose a vector database by filters, deletes and dimensions, then by speed. In this test, pgvector's default tenant filter ran in 1.5 ms and came back empty on 131 of 200 queries.",
+      "inside": [
+        "Four kinds of vector store",
+        "A tenant filter that came back empty, and the setting that fixed it",
+        "Dimension limits and deletes",
+        "A decision rule to copy"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Four [kinds]",
+      "text": "Vector stores come in four shapes. The shape decides who builds filtering, storage and deletes: you or the store.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Shape · example · what you get",
+          "options": [
+            {
+              "setting": "Library",
+              "tag": "Faiss",
+              "output": "An index in your process; filters (ID selectors), storage and deletes are largely yours to build",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Embedded",
+              "tag": "Chroma",
+              "output": "Saves to a local folder; its docs point production to a Chroma server",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Postgres extension",
+              "tag": "pgvector",
+              "output": "A column in your tables; filters are SQL WHERE clauses",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Service",
+              "tag": "Qdrant, Milvus, Pinecone",
+              "output": "A separate server you run, or a hosted API you call",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Start from / [constraints]",
+      "text": "Write these four answers down before you open a benchmark.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "How many vectors, and how many dimensions each",
+            "Which filters ride on every query: tenant, access, date",
+            "How often rows change or get deleted",
+            "What you already run and can operate at 3 a.m."
+          ]
+        }
+      ],
+      "after": "Compare speed only between stores that pass all four."
+    },
+    {
+      "type": "body",
+      "title": "The test / [setup]",
+      "instagram": false,
+      "text": "100,000 word vectors (300 numbers each) stand in for chunk embeddings. Each row gets a random tenant_id from 0 to 99.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Tenant 7 owns 979 rows, about 1%",
+            "200 held-out queries, each asking for tenant 7's top 10",
+            "Ground truth comes from a full scan of tenant 7's rows",
+            "Faiss 1.16.1 and pgvector 0.8.1 (PostgreSQL 16), HNSW with M=16, ef_construction 64, inner product"
+          ]
+        }
+      ],
+      "after": "Recall@10: the share of the true top 10 that comes back."
+    },
+    {
+      "type": "body",
+      "title": "Filter after / the [search]",
+      "text": "100,000 vectors, 100 tenants; tenant 7 owns 1% of rows. Simplest library filter: search first, then drop other tenants' rows.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Faiss HNSW, then keep tenant 7 · rows kept of 10",
+          "options": [
+            {
+              "setting": "Fetch top 10",
+              "tag": "",
+              "output": "0.11 rows on average · 179 of 200 queries empty",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "Fetch top 100",
+              "tag": "",
+              "output": "1.1 rows · 73 empty",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "Fetch top 1,000",
+              "tag": "",
+              "output": "8.6 rows · recall@10 0.81",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Recall@10: the share of the true top 10 that comes back.",
+        "Faiss can also filter during the search (an IDSelector in SearchParametersHNSW). At ef_search 200: 9.8 rows, but recall@10 0.59."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "pgvector's / [default]",
+      "text": "Same query in SQL. pgvector applies the filter after the index scan.",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "{{SET hnsw.iterative_scan = relaxed_order;}}\nSELECT id FROM items\nWHERE tenant_id = 7\nORDER BY embedding <#> $1 LIMIT 10;"
+        },
+        {
+          "kind": "variants",
+          "caption": "200 queries · rows returned · time per query",
+          "options": [
+            {
+              "setting": "Default (off)",
+              "tag": "1.5 ms",
+              "output": "0.4 rows on average · 131 queries empty",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "relaxed_order",
+              "tag": "19.8 ms",
+              "output": "10 rows every time · recall@10 0.91",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "pgvector's docs: with approximate indexes, \"filtering is applied after the index is scanned\" (40 candidates by default).",
+        "Iterative scans (0.8.0 and later) keep scanning until enough rows match or hnsw.max_scan_tuples (20,000) is reached."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Check the / [dimensions]",
+      "text": "pgvector's HNSW index takes vector columns up to 2,000 dimensions. A 3,072-number embedding hits that limit.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "vector(3072) column",
+          "code": "CREATE INDEX ON big USING hnsw\n  (embedding vector_cosine_ops);\n{{ERROR: column cannot have more than}}\n{{2000 dimensions for hnsw index}}"
+        },
+        {
+          "kind": "code",
+          "label": "Index a half-precision cast instead",
+          "code": "CREATE INDEX ON big USING hnsw\n  ((embedding::{{halfvec(3072)}})\n   halfvec_cosine_ops);"
+        }
+      ],
+      "after": "halfvec indexes go up to 4,000 dimensions; your queries must use the same cast to hit the index."
+    },
+    {
+      "type": "body",
+      "title": "Size it / [first]",
+      "instagram": false,
+      "text": "Measured in pgvector: one stored vector takes 4 bytes a number plus 8 (halfvec: 2 bytes a number).",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "pg_column_size and the test table",
+          "options": [
+            {
+              "setting": "vector(1536)",
+              "tag": "",
+              "output": "6,152 bytes",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "halfvec(1536)",
+              "tag": "",
+              "output": "3,080 bytes",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "Test table, 100,000 × 300",
+              "tag": "",
+              "output": "137 MB of rows · 164 MB of HNSW index",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "1 million chunks at 1,536 dimensions: about 6.2 GB of vectors before any index.",
+        "In this test the HNSW index was larger than the table it indexes."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Deletes / [differ]",
+      "text": "A deleted document has to leave search results. Try it on each candidate.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Faiss IndexHNSWFlat",
+          "code": "index.remove_ids(np.array([0]))\n{{remove_ids not implemented for}}\n{{this type of index}}"
+        },
+        {
+          "kind": "code",
+          "label": "pgvector, inside a transaction",
+          "code": "DELETE FROM items WHERE id = 123;\n-- nearest to row 123's vector: 14027\nROLLBACK;\n-- nearest again: {{123}}"
+        }
+      ],
+      "bullets": [
+        "With a Faiss HNSW index, plan to rebuild or keep a deny list.",
+        "pgvector's docs: vacuuming HNSW indexes \"can take a while\"; reindexing first speeds it up."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Plan the / [exit]",
+      "instagram": false,
+      "text": "You will re-embed when the model changes, and you may move stores. Keep what you need to rebuild next to each vector.",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "CREATE TABLE chunks (\n  id        bigint PRIMARY KEY,\n  tenant_id int,\n  doc_id    text,\n  {{text      text}},\n  {{model     text}},\n  embedding vector(300));"
+        }
+      ],
+      "after": "With the chunk text and the model name stored, a move or a re-embed is a batch job."
+    },
+    {
+      "type": "body",
+      "title": "Pick by / [fit]",
+      "text": "Derive the store from your answers. Start simple and move when a limit shows up.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Start with pgvector when",
+              "items": [
+                "You already run Postgres",
+                "Filters are SQL you already write",
+                "Deletes must commit with the source row",
+                "The index fits one machine's memory"
+              ]
+            },
+            {
+              "state": "bad",
+              "title": "Look at a dedicated store when",
+              "items": [
+                "The index outgrows one machine",
+                "You want sharding and replicas run for you",
+                "Vectors pass pgvector's index limits and can't be shortened"
+              ]
+            }
+          ]
+        }
+      ],
+      "after": "A Faiss HNSW index suits read-only data that you rebuild in batches."
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Checklist]",
+      "rows": [
+        "Count vectors × dimensions × 4 bytes before you choose",
+        "Run your real filter at your real selectivity; count rows returned",
+        "pgvector: turn on hnsw.iterative_scan for filtered queries (relaxed_order can return rows slightly out of order)",
+        "Check index dimension limits against your embedding model",
+        "Delete a row and confirm it leaves the results",
+        "Store chunk text and model name with every vector",
+        "Compare speed last, among stores that pass the rest"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Iterative scans keep scanning and filtering until enough rows match. Next: pre-filtering, which narrows the rows to the tenant first, then searches only those."
+    }
+  ]
+}
