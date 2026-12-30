@@ -1,4 +1,4 @@
-Status: draft (29 Dec: two revise verdicts, fixes from both applied; not posted)
+Status: draft, posted 30 Dec 2026 after a fresh rubric review passed (29 Dec: two revise verdicts, fixes from both applied; not posted that day)
 
 ## LinkedIn
 
