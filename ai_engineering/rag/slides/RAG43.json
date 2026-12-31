@@ -1,0 +1,219 @@
+{
+  "post": "RAG #43",
+  "module": "RAG vector search",
+  "topic": "Pre-filtering",
+  "series": {"name": "Filtering", "part": 1, "of": 4},
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Pre-] / filtering",
+      "hook": "Score only the rows that pass the filter, and every result matches. For 1% of 100,000 rows that took 0.93 ms in pgvector; for half the rows, 55.8 ms.",
+      "inside": [
+        "Why a WHERE clause alone didn't pre-filter",
+        "Forcing the filter first: 10 rows, exact",
+        "How the cost grows with the share of matches",
+        "Partial indexes and partitions"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Filter [first]",
+      "text": "Pre-filtering runs the metadata filter before the vector search, then scores only the rows that pass.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Select the rows WHERE tenant_id = 7: 979 of\u00a0100,000",
+            "Score each one against the query vector",
+            "Sort by score and keep the top 10"
+          ]
+        }
+      ],
+      "bullets": [
+        "Metadata filtering: limiting results by stored fields such as tenant, date or document type.",
+        "Every result matches the filter, and scoring all the matches gives the true top 10."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "The test / [setup]",
+      "instagram": false,
+      "text": "100,000 word vectors (300 numbers each) stand in for chunk embeddings. Each row gets a random tenant_id from 0 to 99.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Tenant 7 owns 979 rows, about 1%",
+            "200 held-out queries, each asking for tenant 7's top 10",
+            "Ground truth comes from a full scan of tenant 7's\u00a0rows",
+            "pgvector 0.8.1 on PostgreSQL 16: an HNSW index (m 16, ef_construction 64) and a B-tree on\u00a0tenant_id"
+          ]
+        }
+      ],
+      "after": "Recall@10: the share of the true top 10 that comes\u00a0back."
+    },
+    {
+      "type": "body",
+      "title": "The planner / [decides]",
+      "text": "With a B-tree on tenant_id in place, the planner still chose the HNSW index and filtered after it.",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "SELECT id FROM items WHERE tenant_id = 7\nORDER BY embedding <#> $1 LIMIT 10;\n-- plan:\nIndex Scan using {{items_embedding_idx}}\n  Filter: (tenant_id = 7)"
+        }
+      ],
+      "bullets": [
+        "The HNSW scan hands over 40 candidates (hnsw.ef_search default), and about 1% of rows belong to tenant 7.",
+        "0.42 rows on average; 131 of 200 queries came back\u00a0empty."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Force the / [order]",
+      "text": "A materialized CTE runs the filter as its own step, so the sort sees only tenant 7's rows.",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "WITH t AS {{MATERIALIZED}} (\n  SELECT id, embedding FROM items\n  WHERE tenant_id = 7)\nSELECT id FROM t\nORDER BY embedding <#> $1 LIMIT 10;"
+        },
+        {
+          "kind": "variants",
+          "caption": "200 queries · rows · recall@10 · time",
+          "options": [
+            {"setting": "Plain WHERE", "tag": "1.4 ms", "output": "0.42 rows · recall 0.04", "state": "bad", "note": ""},
+            {"setting": "Materialized CTE", "tag": "0.93 ms", "output": "10 rows every time · recall 1.00", "state": "good", "note": ""}
+          ]
+        }
+      ],
+      "after": "The new plan: a bitmap scan on the tenant_id B-tree, then it scores all 979 rows and keeps the top 10."
+    },
+    {
+      "type": "body",
+      "title": "Cost follows / [matches]",
+      "text": "Same CTE, broader filters. Each query reads and scores every row that passes.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Pre-filter time per query · share of 100,000 rows that\u00a0pass",
+          "max": 90,
+          "rows": [
+            {"label": "1% pass", "value": 1.0, "text": "1.0 ms", "state": "good"},
+            {"label": "10% pass", "value": 13.7, "text": "13.7 ms"},
+            {"label": "50% pass", "value": 55.8, "text": "55.8 ms", "state": "bad"},
+            {"label": "All rows", "value": 85.4, "text": "85.4 ms", "state": "bad"}
+          ],
+          "lines": [
+            {"value": 1.2, "label": "HNSW, no filter: 1.2 ms"}
+          ]
+        }
+      ],
+      "bullets": [
+        "pgvector's README: exact indexes \"work well for conditions that match a low percentage of rows.\""
+      ]
+    },
+    {
+      "type": "body",
+      "title": "In a / [library]",
+      "instagram": false,
+      "text": "Without a database, pre-filtering is a mask and a matrix product.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "NumPy, unit vectors, inner product",
+          "code": "idx = np.flatnonzero({{tenant == 7}})  # 979\nscores = xb[idx] @ query\ntop = idx[np.argsort(-scores)[:10]]"
+        }
+      ],
+      "after": "One thread: 0.16 ms a query, recall@10 1.00, every row from tenant 7."
+    },
+    {
+      "type": "body",
+      "title": "Partial / [index]",
+      "text": "When a few filter values get most of the traffic, give each one its own HNSW index.",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "CREATE INDEX ON items USING hnsw\n  (embedding vector_ip_ops)\n  {{WHERE (tenant_id = 7)}};"
+        },
+        {
+          "kind": "variants",
+          "caption": "The plain query from before · 200 queries",
+          "options": [
+            {"setting": "Partial index chosen", "tag": "0.29 ms", "output": "10 rows every time · recall 0.985", "state": "good", "note": ""},
+            {"setting": "Index size", "tag": "", "output": "1.6 MB, built in 0.2 s (full HNSW: 164 MB)", "state": "neutral", "note": ""}
+          ]
+        }
+      ],
+      "after": "The planner picks it only when the query's WHERE matches the index condition."
+    },
+    {
+      "type": "body",
+      "title": "Partition by / [tenant]",
+      "text": "With many tenants, partition the table by tenant_id. A query for tenant 7 reads only tenant 7's partition.",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "CREATE TABLE pitems (...)\n  {{PARTITION BY LIST (tenant_id)}};\n-- one partition per tenant, 100 here\n-- plan: Seq Scan on pitems_7"
+        },
+        {
+          "kind": "variants",
+          "caption": "Plain WHERE tenant_id = 7 · 200 queries",
+          "options": [
+            {"setting": "Partitioned table", "tag": "0.34 ms", "output": "10 rows every time · recall 1.00", "state": "good", "note": ""}
+          ]
+        }
+      ],
+      "bullets": [
+        "Here the planner scanned tenant 7's 979 rows in full and left that partition's HNSW index unused.",
+        "pgvector's README: \"If filtering by many different values, consider partitioning.\""
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Use it / [when]",
+      "text": "Pre-filtering trades speed on broad filters for matching results.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Pre-filter when",
+              "items": [
+                "The filter keeps a small share of rows (1% here: about 1 ms)",
+                "Every result must match, as with tenant isolation",
+                "You want the true top 10, with no recall loss",
+                "A few hot values can each get a partial index"
+              ]
+            },
+            {
+              "state": "bad",
+              "title": "Move on when",
+              "items": [
+                "The filter keeps a large share (50% here: 55.8 ms)",
+                "Filters mix many fields and together keep a large share",
+                "Scanning the matches takes longer than your latency budget"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Checklist]",
+      "rows": [
+        "Measure the share of rows your filter keeps",
+        "Run EXPLAIN: check which index the planner chose",
+        "pgvector: B-tree on the filter column + MATERIALIZED CTE forces the filter first",
+        "A few hot filter values: one partial HNSW index each",
+        "Many tenants: PARTITION BY LIST (tenant_id)",
+        "Check rows returned and recall@10 against a full\u00a0scan",
+        "Broad filters: time the scan of every match before you choose this"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Pre-filtering pays for every matching row. Post-filtering runs the index as built, then drops the rows that fail the filter, and can come back short."
+    }
+  ]
+}
