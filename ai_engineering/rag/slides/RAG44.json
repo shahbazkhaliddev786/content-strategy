@@ -1,0 +1,336 @@
+{
+  "post": "RAG #44",
+  "module": "RAG vector search",
+  "topic": "Post-filtering",
+  "series": {
+    "name": "Filtering",
+    "part": 2,
+    "of": 4
+  },
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Post-] / filtering",
+      "hook": "Post-filtering runs the vector index as built and checks the filter after. With a filter that keeps 1% of rows, pgvector returned 0.44 rows on average of the 10 asked for.",
+      "inside": [
+        "Why LIMIT 10 averaged 0.44 rows",
+        "Over-fetching with ef_search",
+        "Iterative scans in pgvector 0.8",
+        "Where post-filtering wins"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Search [first]",
+      "text": "Post-filtering runs the vector search as usual, then drops the results that fail the metadata filter.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "The HNSW walk collects its candidate list: 40 rows by default (hnsw.ef_search)",
+            "Drop the candidates that fail WHERE tenant_id = 7",
+            "Return up to 10 of the rows left"
+          ]
+        }
+      ],
+      "bullets": [
+        "The index runs as built, with no extra index per filter value.",
+        "pgvector's README: \"With approximate indexes, filtering is applied after the index is scanned.\""
+      ]
+    },
+    {
+      "type": "body",
+      "title": "The test / [setup]",
+      "instagram": false,
+      "text": "100,000 word vectors (300 numbers each) stand in for chunk embeddings, each with a random tenant_id from 0 to 99.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Three filters: tenant_id = 7 (979 rows, 1%), tenant_id < 10 (10,076, 10%), tenant_id < 50 (50,019, 50%)",
+            "200 held-out queries, each asking for the top 10 rows that pass",
+            "Ground truth: a full scan of the rows that pass",
+            "pgvector 0.8.1 on PostgreSQL 16, one HNSW index (m 16, ef_construction 64)"
+          ]
+        }
+      ],
+      "after": "Recall@10: the share of the true top 10 that comes back."
+    },
+    {
+      "type": "body",
+      "title": "Asked for 10, / got [0.44]",
+      "text": "tenant_id = 7 keeps 1% of rows. The planner used the HNSW index and applied the filter after it.",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "SELECT id FROM items WHERE tenant_id = 7\nORDER BY embedding <#> $1 LIMIT 10;\n-- plan:\nIndex Scan using items_embedding_idx\n  {{Filter: (tenant_id = 7)}}"
+        },
+        {
+          "kind": "variants",
+          "caption": "Tenant 7 (1% of rows) · 200 queries",
+          "options": [
+            {
+              "setting": "Rows returned",
+              "tag": "2.1 ms",
+              "output": "0.44 on average · 128 of 200 empty",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "Recall@10",
+              "tag": "",
+              "output": "0.04",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "No error: the query returns fewer rows than LIMIT asks for."
+    },
+    {
+      "type": "body",
+      "title": "Candidates / × [share]",
+      "text": "The walk hands over 40 candidates, and the filter keeps about its share of them.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Rows returned · hnsw.ef_search 40 · LIMIT 10 · 200 queries",
+          "max": 12,
+          "rows": [
+            {
+              "label": "1% pass",
+              "value": 0.44,
+              "text": "0.44 rows",
+              "state": "bad"
+            },
+            {
+              "label": "10% pass",
+              "value": 3.94,
+              "text": "3.94 rows",
+              "state": "bad"
+            },
+            {
+              "label": "50% pass",
+              "value": 10,
+              "text": "10 rows",
+              "state": "good"
+            }
+          ],
+          "lines": [
+            {
+              "value": 10,
+              "label": "LIMIT 10"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "40 × 1% ≈ 0.4 and 40 × 10% ≈ 4, close to what came back.",
+        "pgvector's README: at 10% of rows and the default ef_search of 40, \"only 4 rows will match on average.\""
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Over-[fetch]",
+      "text": "Over-fetching asks the index for more candidates. In pgvector that is hnsw.ef_search, up to 1,000.",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "SET hnsw.ef_search = {{1000}};  -- range 1..1000"
+        },
+        {
+          "kind": "variants",
+          "caption": "Tenant 7 (1% of rows) · 200 queries",
+          "options": [
+            {
+              "setting": "ef_search 40",
+              "tag": "2.1 ms",
+              "output": "0.44 rows · recall 0.04",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "ef_search 400",
+              "tag": "10.7 ms",
+              "output": "3.96 rows · recall 0.40",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "ef_search 1000",
+              "tag": "24.5 ms",
+              "output": "8.62 rows · recall 0.83",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Even at the maximum, 98 of 200 queries came back with fewer than 10 rows."
+    },
+    {
+      "type": "body",
+      "title": "Size the / [fetch]",
+      "instagram": false,
+      "text": "Setting ef_search to k ÷ share aims for k rows on average. Here it came in under k, and many queries still came back short.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "k = 10 · 200 queries",
+          "options": [
+            {
+              "setting": "10% pass, ef_search 100",
+              "tag": "3.2 ms",
+              "output": "8.8 rows · 83 of 200 short",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "10% pass, ef_search 400",
+              "tag": "8.7 ms",
+              "output": "10 rows every time · recall 0.94",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "1% pass, ef_search 1000",
+              "tag": "24.5 ms",
+              "output": "8.62 rows · 98 of 200 short",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "Four times k ÷ share filled every query at 10% here.",
+        "At 1%, four times would be 4,000, past pgvector's limit of 1,000."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Keep / [scanning]",
+      "text": "pgvector 0.8.0 added iterative index scans: when too few rows pass the filter, the scan continues through the graph.",
+      "visuals": [
+        {
+          "kind": "code",
+          "code": "SET hnsw.iterative_scan = {{relaxed_order}};\n-- or strict_order; off by default"
+        },
+        {
+          "kind": "variants",
+          "caption": "ef_search 40 · 200 queries",
+          "options": [
+            {
+              "setting": "1% pass, off",
+              "tag": "2.1 ms",
+              "output": "0.44 rows · recall 0.04",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "1% pass, relaxed_order",
+              "tag": "26.4 ms",
+              "output": "10 rows every time · recall 0.92",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "10% pass, relaxed_order",
+              "tag": "3.9 ms",
+              "output": "10 rows every time · recall 0.85",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "relaxed_order can return rows slightly out of distance order: re-sort them in a materialized CTE.",
+        "The scan stops near hnsw.max_scan_tuples (20,000 by default). With a filter that matches 100 rows (0.1%), recall fell to 0.73, in 73 ms."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Broad filters / [win]",
+      "text": "tenant_id < 50 keeps half the rows, so about 20 of the 40 candidates pass and LIMIT 10 is filled.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "50% of rows pass · 200 queries",
+          "options": [
+            {
+              "setting": "Post-filter, defaults",
+              "tag": "1.7 ms",
+              "output": "10 rows every time · recall 0.84",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "No filter, same index",
+              "tag": "1.6 ms",
+              "output": "recall 0.86",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "Pre-filter (materialized CTE)",
+              "tag": "over 20× slower",
+              "output": "recall 1.00 · scores all 50,019 rows",
+              "state": "neutral",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "Raising ef_search to 100 lifted recall to 0.92 at 2.8 ms."
+    },
+    {
+      "type": "body",
+      "title": "Use it / [when]",
+      "text": "Post-filtering keeps the index fast and lets the filter decide how many rows survive.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Post-filter when",
+              "items": [
+                "The filter keeps a large share of rows (50% here: 1.7 ms)",
+                "One ANN index has to serve many filter values",
+                "Short results are acceptable, or iterative scans are on"
+              ]
+            },
+            {
+              "state": "bad",
+              "title": "Move on when",
+              "items": [
+                "The filter keeps a small share (1% here: 0.44 rows by default)",
+                "Every query must return k rows with high recall",
+                "Iterative scans cost more than pre-filtering the matches (1% here: over 10×)"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Checklist]",
+      "rows": [
+        "Measure the share of rows each filter keeps",
+        "Rows back ≈ the smaller of k and ef_search × share (40 × 10% ≈ 4)",
+        "Log rows returned per query and count short results",
+        "ef_search = k ÷ share still comes up short: go higher, up to 1,000",
+        "pgvector 0.8+: hnsw.iterative_scan = relaxed_order, then re-sort",
+        "Check recall@10 against a full scan of the rows that pass",
+        "Filters near 1% or narrower: compare with pre-filtering first"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Filtered ANN applies the filter inside the graph walk, and a restrictive filter can strand the search."
+    }
+  ]
+}
