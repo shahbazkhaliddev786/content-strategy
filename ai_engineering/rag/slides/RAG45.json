@@ -1,0 +1,331 @@
+{
+  "post": "RAG #45",
+  "module": "RAG vector search",
+  "topic": "Filtered ANN",
+  "series": {
+    "name": "Filtering",
+    "part": 3,
+    "of": 4
+  },
+  "slides": [
+    {
+      "type": "cover",
+      "title": "[Filtered] / ANN",
+      "hook": "85% of the rows passing a 1% filter had no matching neighbor in the hnswlib graph. Its filtered search still returned 10 rows per query, after 8,613 checks on average.",
+      "inside": [
+        "Filtering during the graph walk",
+        "Why a narrow filter strands the walk",
+        "What hnswlib pays to avoid it",
+        "When engines switch to brute force"
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Filter [during] / the walk",
+      "text": "Filtered ANN checks the metadata filter while the HNSW walk runs, so only matching rows become results.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "hnswlib 0.8.0",
+          "code": "p.set_ef(40)\np.knn_query(v, k=10,\n  {{filter=lambda i: allowed[i]}})"
+        },
+        {
+          "kind": "steps",
+          "steps": [
+            "The walk steps through neighbors, matching or not",
+            "Only rows that pass the filter enter the result list",
+            "It stops once it holds ef matches (40 here) and no closer candidate is left"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "body",
+      "title": "The test / [setup]",
+      "instagram": false,
+      "text": "The same 100,000 word vectors (300 numbers each) as the last three posts, each with a random tenant_id from 0 to 99.",
+      "visuals": [
+        {
+          "kind": "steps",
+          "steps": [
+            "Four filters: 50,019 rows (50%), 10,076 (10%), 979 (1%, tenant 7), 100 (0.1%)",
+            "200 held-out queries, each asking for the top 10 rows that pass",
+            "Ground truth: a full scan of the rows that pass",
+            "hnswlib 0.8.0, inner product, M 16, ef_construction 64, ef 40"
+          ]
+        }
+      ],
+      "after": "Recall@10: the share of the true top 10 that comes back."
+    },
+    {
+      "type": "body",
+      "title": "Every result / [matches]",
+      "text": "hnswlib's filtered search returned 10 matching rows for every query, at all four filter sizes tested. With no filter, recall was 0.84.",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Recall@10 · ef 40 · 200 queries",
+          "options": [
+            {
+              "setting": "50% pass",
+              "tag": "",
+              "output": "10 rows every time · recall 0.88",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "10% pass",
+              "tag": "",
+              "output": "10 rows every time · recall 0.92",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "1% pass",
+              "tag": "",
+              "output": "10 rows every time · recall 0.98",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "0.1% pass",
+              "tag": "",
+              "output": "10 rows every time · recall 1.00",
+              "state": "good",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "In RAG #44, pgvector's post-filtering (ef_search 40) returned 0.44 rows at 1%."
+    },
+    {
+      "type": "body",
+      "title": "Links that / [match]",
+      "text": "In the graph's bottom layer, each row links to 17.2 others on average. Count only the links that land on rows passing the filter:",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Matching neighbors per matching row · hnswlib graph",
+          "max": 10,
+          "rows": [
+            {
+              "label": "50% pass",
+              "value": 8.63,
+              "text": "8.63",
+              "state": "good"
+            },
+            {
+              "label": "10% pass",
+              "value": 1.78,
+              "text": "1.78",
+              "state": "neutral"
+            },
+            {
+              "label": "1% pass",
+              "value": 0.16,
+              "text": "0.16",
+              "state": "bad"
+            },
+            {
+              "label": "0.1% pass",
+              "value": 0.01,
+              "text": "0.01",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "At 1%, 85% of tenant 7's rows have no matching neighbor.",
+        "Its 979 rows fall into 893 separate pieces."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "The walk gets / [stranded]",
+      "text": "Suppose the walk may step only on matching rows. A Python sketch on the same graph (bottom layer only, ef 40, starting at a random matching row):",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Walk on matching rows only · 200 queries",
+          "options": [
+            {
+              "setting": "50% pass",
+              "tag": "",
+              "output": "9.87 rows · recall 0.69",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "10% pass",
+              "tag": "",
+              "output": "7.93 rows · 51 of 200 short · recall 0.06",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "1% pass",
+              "tag": "",
+              "output": "1.23 rows · 200 of 200 short · recall 0.00",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "after": "At 1% the walk reached 1.2 rows on average, then ran out of links."
+    },
+    {
+      "type": "body",
+      "title": "The cost of / [detours]",
+      "text": "hnswlib avoids the trap by walking through rows that fail the filter. It keeps walking until it holds 40 matches and no closer candidate is left, so narrow filters mean long walks.",
+      "visuals": [
+        {
+          "kind": "bars",
+          "caption": "Rows checked against the filter per query · ef 40",
+          "max": 61000,
+          "rows": [
+            {
+              "label": "50% pass",
+              "value": 257,
+              "text": "257",
+              "state": "good"
+            },
+            {
+              "label": "10% pass",
+              "value": 993,
+              "text": "993",
+              "state": "good"
+            },
+            {
+              "label": "1% pass",
+              "value": 8613,
+              "text": "8,613",
+              "state": "bad"
+            },
+            {
+              "label": "0.1% pass",
+              "value": 60223,
+              "text": "60,223",
+              "state": "bad"
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "At 1%: 8,613 checks to return 10 of 979 rows.",
+        "At 0.1%: 60% of the graph checked for 100 matching rows."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Time [it]",
+      "instagram": false,
+      "text": "Filtered walk against scoring every matching row with numpy, per query:",
+      "visuals": [
+        {
+          "kind": "variants",
+          "caption": "Milliseconds per query · 200 queries",
+          "options": [
+            {
+              "setting": "50% pass",
+              "tag": "",
+              "output": "walk 0.49 ms · scan 31.0 ms",
+              "state": "good",
+              "note": ""
+            },
+            {
+              "setting": "10% pass",
+              "tag": "",
+              "output": "walk 2.5 ms · scan 3.7 ms",
+              "state": "neutral",
+              "note": ""
+            },
+            {
+              "setting": "1% pass",
+              "tag": "",
+              "output": "walk 11.7 ms · scan 0.12 ms",
+              "state": "bad",
+              "note": ""
+            },
+            {
+              "setting": "0.1% pass",
+              "tag": "",
+              "output": "walk 60.2 ms · scan 0.01 ms",
+              "state": "bad",
+              "note": ""
+            }
+          ]
+        }
+      ],
+      "bullets": [
+        "The walk times include a Python filter call per row checked. The check counts on the last slide have no such overhead."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Switch to / [brute] force",
+      "text": "Some engines, Qdrant among them, estimate how many rows pass the filter first. When few do, they score those rows directly and skip the graph.",
+      "visuals": [
+        {
+          "kind": "code",
+          "label": "Qdrant 1.21 · config.yaml",
+          "code": "hnsw_index:\n  full_scan_threshold_kb: {{10000}}\n  payload_m: null  # null = use m"
+        }
+      ],
+      "bullets": [
+        "Qdrant's source: \"if cardinality is small - use plain index\".",
+        "10,000 KB is about 8,500 of these 300-number vectors: tenant 7 would be scanned, the 10% filter walked.",
+        "Payload-aware links add edges within each indexed filter value."
+      ]
+    },
+    {
+      "type": "body",
+      "title": "Use it / [when]",
+      "text": "hnswlib's filtered search kept recall at 0.88 or higher at all four filter sizes, while rows checked grew from 257 to 60,223.",
+      "visuals": [
+        {
+          "kind": "cards",
+          "cards": [
+            {
+              "state": "good",
+              "title": "Filtered ANN when",
+              "items": [
+                "The filter keeps a mid to large share (10% here: 993 checks)",
+                "Every query must return k matching rows",
+                "One index serves many filter values"
+              ]
+            },
+            {
+              "state": "bad",
+              "title": "Move on when",
+              "items": [
+                "The filter keeps about 1% or less (8,613 checks for 979 rows)",
+                "Matching rows average under 1 matching neighbor (0.16 at 1%)",
+                "Scoring the matches is cheaper than the walk"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "cheatsheet",
+      "title": "[Checklist]",
+      "rows": [
+        "Measure the share of rows each filter keeps",
+        "Count matching neighbors per matching row in the graph",
+        "1% here: 0.16 matching neighbors each, so most matches are islands",
+        "Log rows checked per query, along with latency",
+        "Below a size threshold, score the matching rows directly",
+        "Qdrant: full_scan_threshold_kb (10,000 by default)",
+        "Check recall@10 against a full scan of the rows that pass"
+      ]
+    },
+    {
+      "type": "teaser",
+      "line": "Pre-filtering, post-filtering and filtered ANN each win at a different filter share. Next: one chart to choose between them."
+    }
+  ]
+}
